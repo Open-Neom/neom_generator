@@ -117,7 +117,8 @@ class GeneratorFrTranslations {
         'Préférences de la chambre Neom',
     GeneratorTranslationConstants.chamberPresetAdded:
         'Préréglage de chambre ajouté',
-    GeneratorTranslationConstants.coherenceMeter: 'Indicateur de cohérence',
+    GeneratorTranslationConstants.coherenceMeter:
+        'Alignement de phase stéréo',
     GeneratorTranslationConstants.createPresetList:
         'Créer une liste de préréglages',
     GeneratorTranslationConstants.detectMyVoice: 'Détecter ma voix',
@@ -125,9 +126,9 @@ class GeneratorFrTranslations {
     GeneratorTranslationConstants.findsYourVoiceFrequency:
         'Trouver la fréquence de votre voix',
     GeneratorTranslationConstants.hemisfericCoherence:
-        'Cohérence hémisphérique',
+        'Alignement de phase stéréo',
     GeneratorTranslationConstants.coherenceDisclaimer:
-        'Estimation basée sur la synchronisation de phase du stimulus auditif. Une lecture cérébrale réelle nécessite du matériel EEG (bientôt disponible).',
+        'Mesure l\'alignement de phase entre les canaux audio gauche et droit (|cos(Δφ)|). Ne mesure pas l\'activité cérébrale ni la synchronie EEG ; matériel EEG externe requis.',
     GeneratorTranslationConstants.modulation: 'Modulation',
     GeneratorTranslationConstants.neomChamber: 'Chambre Neom',
     GeneratorTranslationConstants.neuroBreathing: 'Neuro-respiration',

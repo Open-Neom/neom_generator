@@ -114,15 +114,15 @@ class GeneratorEnTranslations {
     GeneratorTranslationConstants.chamberCreated: 'Chamber created',
     GeneratorTranslationConstants.chamberPrefs: 'Neom Chamber Preferences',
     GeneratorTranslationConstants.chamberPresetAdded: 'Chamber preset added',
-    GeneratorTranslationConstants.coherenceMeter: 'Coherence Meter',
+    GeneratorTranslationConstants.coherenceMeter: 'Stereo Phase Alignment',
     GeneratorTranslationConstants.createPresetList: 'Create preset list',
     GeneratorTranslationConstants.detectMyVoice: 'Detect my voice',
     GeneratorTranslationConstants.detecting: 'Detecting',
     GeneratorTranslationConstants.findsYourVoiceFrequency:
         'Find your voice\'s frequency',
-    GeneratorTranslationConstants.hemisfericCoherence: 'Hemispheric Coherence',
+    GeneratorTranslationConstants.hemisfericCoherence: 'Stereo Phase Alignment',
     GeneratorTranslationConstants.coherenceDisclaimer:
-        'Estimated from audio stimulus phase sync. Real brain reading requires EEG hardware (coming soon).',
+        'Measures phase alignment between left and right audio channels (|cos(Δφ)|). Does not measure brain activity or EEG synchrony; external EEG hardware is required.',
     GeneratorTranslationConstants.modulation: 'Modulation',
     GeneratorTranslationConstants.neomChamber: 'Neom Chamber',
     GeneratorTranslationConstants.neuroBreathing: 'Neuro Breathing',

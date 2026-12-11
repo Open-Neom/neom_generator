@@ -117,16 +117,16 @@ class GeneratorDeTranslations {
     GeneratorTranslationConstants.chamberPrefs: 'Neom-Kammereinstellungen',
     GeneratorTranslationConstants.chamberPresetAdded:
         'Kammer-Preset hinzugefügt',
-    GeneratorTranslationConstants.coherenceMeter: 'Kohärenzmesser',
+    GeneratorTranslationConstants.coherenceMeter: 'Stereo-Phasenausrichtung',
     GeneratorTranslationConstants.createPresetList: 'Preset-Liste erstellen',
     GeneratorTranslationConstants.detectMyVoice: 'Meine Stimme erkennen',
     GeneratorTranslationConstants.detecting: 'Wird erkannt',
     GeneratorTranslationConstants.findsYourVoiceFrequency:
         'Ihre Stimmfrequenz ermitteln',
     GeneratorTranslationConstants.hemisfericCoherence:
-        'Hemisphärische Kohärenz',
+        'Stereo-Phasenausrichtung',
     GeneratorTranslationConstants.coherenceDisclaimer:
-        'Schätzung basierend auf der Phasensynchronisation des Hörreizes. Eine echte Gehirnmessung erfordert EEG-Hardware (demnächst verfügbar).',
+        'Misst die Phasenausrichtung zwischen linkem und rechtem Audiokanal (|cos(Δφ)|). Misst keine Gehirnaktivität oder EEG-Synchronie; externe EEG-Hardware erforderlich.',
     GeneratorTranslationConstants.modulation: 'Modulation',
     GeneratorTranslationConstants.neomChamber: 'Neom-Kammer',
     GeneratorTranslationConstants.neuroBreathing: 'Neurales Atmen',

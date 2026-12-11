@@ -118,15 +118,16 @@ class GeneratorEsTranslations {
     GeneratorTranslationConstants.chamberPrefs: 'Preferencias de Cámara Neom',
     GeneratorTranslationConstants.chamberPresetAdded:
         'Preset de Cámara Neom agregado',
-    GeneratorTranslationConstants.coherenceMeter: 'Medidor de coherencia',
+    GeneratorTranslationConstants.coherenceMeter: 'Alineación de fase estéreo',
     GeneratorTranslationConstants.createPresetList: 'Crear lista de presets',
     GeneratorTranslationConstants.detectMyVoice: 'Detectar mi voz',
     GeneratorTranslationConstants.detecting: 'Detectando',
     GeneratorTranslationConstants.findsYourVoiceFrequency:
         'Encuentra la frecuencia de tu voz',
-    GeneratorTranslationConstants.hemisfericCoherence: 'Coherencia hemisférica',
+    GeneratorTranslationConstants.hemisfericCoherence:
+        'Alineación de fase estéreo',
     GeneratorTranslationConstants.coherenceDisclaimer:
-        'Estimado basado en la sincronía de fase del estímulo auditivo. Lectura cerebral real requiere hardware EEG (próximamente).',
+        'Mide la alineación de fase entre los canales de audio izquierdo y derecho (|cos(Δφ)|). No mide actividad cerebral ni sincronía EEG; requiere hardware EEG externo.',
     GeneratorTranslationConstants.modulation: 'Modulación',
     GeneratorTranslationConstants.neomChamber: 'Cámara Neom',
     GeneratorTranslationConstants.neuroBreathing: 'Neuro Respiración',

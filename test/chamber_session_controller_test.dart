@@ -20,10 +20,12 @@ import 'package:neom_generator/data/implementations/chamber_practice_store.dart'
 import 'package:neom_generator/data/implementations/incienso_draft_store.dart';
 import 'package:neom_generator/data/implementations/incienso_portable_file.dart';
 import 'package:neom_generator/data/implementations/incienso_recorder.dart';
+import 'package:neom_generator/data/incienso_catalog.dart';
 import 'package:neom_generator/domain/models/incienso.dart';
 import 'package:neom_generator/domain/models/incienso_audio_state.dart';
 import 'package:neom_generator/engine/audio/neom_pcm_backend.dart';
 import 'package:neom_generator/engine/audio/neom_voice_capture.dart';
+import 'package:neom_generator/engine/neom_breath_engine.dart';
 import 'package:neom_generator/engine/neom_sine_engine.dart';
 import 'package:neom_generator/ui/neom_generator_controller.dart';
 import 'package:sint/sint.dart';
@@ -1141,6 +1143,22 @@ void main() {
       await f.close();
     }
   });
+
+  testWidgets(
+    'loading Guided Pause (anxietyRelief) applies its explicit breathMode instead of inheriting box',
+    (tester) async {
+      final f = _Fixture();
+      try {
+        await f.controller.loadIncienso(InciensoCatalog.anxietyRelief);
+        expect(f.controller.breathMode.value, NeomBreathMode.free);
+        expect(f.engine.breathEngine.mode, NeomBreathMode.free);
+        expect(f.controller.isIsochronicEnabled.value, isFalse);
+        expect(f.engine.isochronic.enabled, isFalse);
+      } finally {
+        await f.close();
+      }
+    },
+  );
 }
 
 Uint8List _monoTone({double frequency = 440}) {

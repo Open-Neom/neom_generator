@@ -1,4 +1,5 @@
 import 'package:neom_core/domain/model/neom/neom_neuro_state.dart';
+import '../../engine/neom_breath_engine.dart';
 import 'incienso_audio_state.dart';
 import 'incienso_timeline_codec.dart';
 
@@ -98,6 +99,7 @@ class Incienso {
     recordingVersion: recordingVersion,
     sampleRate: sampleRate,
     defaultVisual: defaultVisual,
+    breathMode: breathMode,
     screenColorValue: screenColorValue,
     pulseFrequencyHz: pulseFrequencyHz,
     compatibility: compatibility,
@@ -129,6 +131,10 @@ class Incienso {
   /// Visual experience to pair with this incienso.
   /// null = user chooses or uses default photic pulse.
   final InciensoVisual? defaultVisual;
+
+  /// Explicit breathing envelope mode to apply when loading this incienso.
+  /// null = inherit the default breathing mode from [targetState].
+  final NeomBreathMode? breathMode;
 
   /// Screen color for photic driving (fallback if no visual experience).
   final int screenColorValue;
@@ -199,6 +205,7 @@ class Incienso {
     this.recordingVersion = 1,
     this.sampleRate = 44100,
     this.defaultVisual,
+    this.breathMode,
     this.screenColorValue = 0xFF1A0A2E,
     this.pulseFrequencyHz = 0.0,
     this.compatibility = defaultBinauralCompatibility,
@@ -260,6 +267,7 @@ class Incienso {
         recordingVersion: recordingVersion,
       ),
     if (defaultVisual != null) 'defaultVisual': defaultVisual!.name,
+    if (breathMode != null) 'breathMode': breathMode!.name,
     'screenColorValue': screenColorValue,
     'pulseFrequencyHz': pulseFrequencyHz,
     'compatibility': compatibility.map(
@@ -338,6 +346,12 @@ class Incienso {
         ? InciensoVisual.values.firstWhere(
             (v) => v.name == json['defaultVisual'],
             orElse: () => InciensoVisual.photonicPulse,
+          )
+        : null,
+    breathMode: json['breathMode'] is String
+        ? NeomBreathMode.values.cast<NeomBreathMode?>().firstWhere(
+            (m) => m?.name == json['breathMode'],
+            orElse: () => null,
           )
         : null,
     screenColorValue: _finiteInt(json['screenColorValue'], 0xFF1A0A2E),

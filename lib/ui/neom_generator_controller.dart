@@ -2030,6 +2030,9 @@ class NeomGeneratorController extends SintController
         );
       } else {
         setNeuroState(incienso.targetState);
+        if (incienso.breathMode != null) {
+          setBreathMode(incienso.breathMode!);
+        }
         setIsochronicFrequency(
           incienso.pulseFrequencyHz > 0 ? incienso.pulseFrequencyHz : 4,
         );

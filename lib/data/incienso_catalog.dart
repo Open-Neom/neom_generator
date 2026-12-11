@@ -1,5 +1,6 @@
 
 import '../domain/models/incienso.dart';
+import '../engine/neom_breath_engine.dart';
 
 /// Predefined Incienso catalog based on evidence-based neuro-harmonic protocols.
 ///
@@ -329,19 +330,25 @@ class InciensoCatalog {
 
   static const anxietyRelief = Incienso(
     id: 'incienso-anxiety-relief',
-    names: {'es': 'Alivio de Ansiedad', 'en': 'Anxiety Relief', 'fr': 'Soulagement Anxiété', 'de': 'Angstlinderung'},
+    names: {
+      'es': 'Pausa Guiada',
+      'en': 'Guided Pause',
+      'fr': 'Pause Guidée',
+      'de': 'Geführte Pause',
+    },
     descriptions: {
-      'es': 'Diez minutos de ondas theta con respiración guiada 4-7-8, para cuando necesitas bajar el ritmo.',
-      'en': 'Ten minutes of theta waves with guided 4-7-8 breathing, for when you need to slow down.',
-      'fr': 'Dix minutes d\'ondes theta avec respiration guidée 4-7-8, pour quand vous devez ralentir.',
-      'de': 'Zehn Minuten Theta-Wellen mit geführter 4-7-8-Atmung, wenn du herunterfahren musst.',
+      'es': 'Diez minutos de audio binaural estéreo (batido de 6.5 Hz) con envolvente de respiración guiada continua sin retenciones, para cuando necesitas hacer una pausa y bajar el ritmo.',
+      'en': 'Ten minutes of stereo binaural audio (6.5 Hz beat) with a smooth continuous guided-breathing envelope without breath holds, for when you need to pause and slow down.',
+      'fr': 'Dix minutes d\'audio binaural stéréo (battement de 6,5 Hz) avec une enveloppe de respiration guidée continue sans rétention, pour faire une pause et ralentir.',
+      'de': 'Zehn Minuten Stereo-Binaural-Audio (6,5 Hz Beat) mit gleichmäßiger geführter Atemhüllkurve ohne Atempausen, wenn du eine ruhige Pause einlegen möchtest.',
     },
     leftFrequencyHz: 200,
     rightFrequencyHz: 206.5,
     suggestedDuration: Duration(minutes: 10),
     defaultVisual: InciensoVisual.breathing,
+    breathMode: NeomBreathMode.free,
     screenColorValue: 0xFF0D1A2A,
-    pulseFrequencyHz: 6.5,
+    pulseFrequencyHz: 0.0,
     tags: ['anxiety'],
     iconCodePoint: 0xf0875, // Icons.air
   );
@@ -617,39 +624,37 @@ class InciensoCatalog {
   //  frequencies through standard headphones.
   // ═══════════════════════════════════════════════════════════
 
-  /// 🧠 Neuroprotección Gamma — 40 Hz audiovisual entrainment
+  /// 🧠 Exploración Gamma 40 Hz — audio binaural y pulso rítmico auditivo
   ///
-  /// The most robustly studied acoustic therapy. 40 Hz gamma oscillations
-  /// activate glymphatic clearance of amyloid-β and tau proteins.
-  /// Cognito Therapeutics Phase III trial underway (2025-2026).
+  /// Inspirado en literatura preliminar sobre estimulación sensorial a 40 Hz
+  /// (preclínica en modelos animales y pilotos humanos pequeños con dispositivos
+  /// dedicados). Este preset de audio de bienestar no ha sido validado
+  /// clínicamente y no constituye intervención ni neuroprotección médica.
   ///
-  /// Delivery: Binaural beat (L=220, R=260 → 40 Hz) + photic pulse 40 Hz.
-  /// Combined audiovisual is critical — produces stronger entrainment
-  /// than either modality alone (Martorell 2019, Nature).
+  /// Delivery: Stereo binaural beat (L=220, R=260 → 40 Hz) + optional 40 Hz
+  /// auditory isochronic pulse (no rapid screen strobe).
   static const gammaNeuro = Incienso(
     id: 'incienso-gamma-neuro',
-    evidence: InciensoEvidence.clinical,
+    evidence: InciensoEvidence.preliminary,
     names: {
-      'es': 'Neuroprotección Gamma',
-      'en': 'Gamma Neuroprotection',
-      'fr': 'Neuroprotection Gamma',
-      'de': 'Gamma-Neuroprotektion',
+      'es': 'Exploración Gamma 40 Hz',
+      'en': '40 Hz Gamma Exploration',
+      'fr': 'Exploration Gamma 40 Hz',
+      'de': '40 Hz Gamma-Exploration',
     },
     descriptions: {
-      'es': 'Estimulación audiovisual a 40 Hz para neuroprotección. '
-            'La combinación de binaural + pulso fótico sincronizado induce oscilaciones gamma '
-            'que promueven la limpieza glinfática de proteínas tóxicas (amiloide-β, tau). '
-            'Ensayo clínico Fase III en curso.',
-      'en': '40 Hz audiovisual stimulation for neuroprotection. '
-            'Combined binaural + synchronized photic pulse induces gamma oscillations '
-            'that promote glymphatic clearance of toxic proteins (amyloid-β, tau). '
-            'Phase III clinical trial underway.',
-      'fr': 'Stimulation audiovisuelle à 40 Hz pour neuroprotection. '
-            'La combinaison binaural + pulsation photique synchronisée induit des oscillations gamma '
-            'qui favorisent le nettoyage glymphatique des protéines toxiques (amyloïde-β, tau).',
-      'de': '40 Hz audiovisuelle Stimulation zur Neuroprotektion. '
-            'Kombinierter Binaural + synchroner Lichtpuls induziert Gamma-Oszillationen, '
-            'die die glymphatische Clearance toxischer Proteine (Amyloid-β, Tau) fördern.',
+      'es': 'Sesión de audio estéreo a 40 Hz (batido binaural y pulso rítmico auditivo opcional, sin destellos visuales rápidos). '
+            'Inspirada en investigación preliminar sobre estimulación sensorial a 40 Hz; '
+            'esta práctica de bienestar no está validada clínicamente ni sustituye atención médica.',
+      'en': '40 Hz stereo audio session (binaural beat with optional auditory rhythmic pulse, no rapid screen strobe). '
+            'Inspired by preliminary sensory-stimulation research at 40 Hz; '
+            'this wellness practice is not clinically validated and does not replace medical care.',
+      'fr': 'Session audio stéréo à 40 Hz (battement binaural et impulsion rythmique auditive en option, sans stroboscope visuel). '
+            'Inspirée par des recherches préliminaires sur la stimulation sensorielle à 40 Hz ; '
+            'cette pratique de bien-être n\'est pas validée cliniquement.',
+      'de': '40 Hz Stereo-Audiositzung (Binaural-Beat mit optionalem akustischem Rhythmuspuls, ohne schnelles Bildschirmflackern). '
+            'Inspiriert von vorläufiger Forschung zur sensorischen 40-Hz-Stimulation; '
+            'diese Wellness-Praxis ist nicht klinisch validiert und ersetzt keine medizinische Behandlung.',
     },
     references: [
       InciensoReference(
@@ -658,22 +663,23 @@ class InciensoCatalog {
         journal: 'Cell',
         year: 2019,
         doi: '10.1016/j.cell.2019.02.014',
-        finding: 'Multisensory 40 Hz reduced amyloid plaques 37% in neocortex',
+        finding: 'Preclinical mouse study of multisensory 40 Hz stimulation; does not validate this audio preset in humans',
         studyType: StudyType.preclinical,
-        evidenceLevel: EvidenceLevel.high,
+        evidenceLevel: EvidenceLevel.low,
         safetyProfile: SafetyProfile.minimal,
-        safetyNote: 'Avoid with photosensitive epilepsy; normal volume is safe',
+        safetyNote: 'Preclinical animal model; avoid rapid visual stimulation with photosensitive epilepsy',
       ),
       InciensoReference(
-        citation: 'Ho et al. (2024)',
+        citation: 'Murdock et al. (2024)',
         title: 'Multisensory gamma stimulation promotes glymphatic clearance of amyloid',
         journal: 'Nature',
         year: 2024,
         doi: '10.1038/s41586-024-07132-6',
-        finding: 'Combined AV 40 Hz drives glymphatic amyloid clearance via VIP interneurons',
+        finding: 'Preclinical mouse study examining 40 Hz multisensory stimulation and glymphatic pathways via VIP interneurons',
         studyType: StudyType.preclinical,
-        evidenceLevel: EvidenceLevel.high,
+        evidenceLevel: EvidenceLevel.low,
         safetyProfile: SafetyProfile.noRisk,
+        safetyNote: 'Preclinical animal study; not clinical evidence for a consumer audio preset',
       ),
       InciensoReference(
         citation: 'Chan et al. (2022)',
@@ -681,21 +687,21 @@ class InciensoCatalog {
         journal: 'PLOS ONE',
         year: 2022,
         doi: '10.1371/journal.pone.0278412',
-        finding: 'Phase I/IIa: preserved hippocampal volume, improved connectivity',
-        studyType: StudyType.rct,
-        evidenceLevel: EvidenceLevel.high,
+        finding: 'Phase 1/2A human feasibility pilot (n=15 randomized) using a dedicated 40 Hz AV device; exploratory only',
+        studyType: StudyType.pilotStudy,
+        evidenceLevel: EvidenceLevel.low,
         safetyProfile: SafetyProfile.minimal,
-        sampleSize: 76,
-        safetyNote: 'Avoid with photosensitive epilepsy; safe in AD patients',
+        sampleSize: 15,
+        safetyNote: 'Small pilot using specialized hardware, not this audio preset',
       ),
     ],
     leftFrequencyHz: 220,
     rightFrequencyHz: 260,
     suggestedDuration: Duration(minutes: 60),
-    defaultVisual: InciensoVisual.photonicPulse,
+    defaultVisual: InciensoVisual.neomatics,
     screenColorValue: 0xFF1A1040,
     pulseFrequencyHz: 40.0,
-    compatibility: defaultAudiovisualCompatibility,
+    compatibility: defaultBinauralCompatibility,
     tags: ['focus', 'physical'],
     isPro: true,
     iconCodePoint: 0xe88e, // Icons.psychology
