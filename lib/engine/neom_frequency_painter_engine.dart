@@ -185,9 +185,20 @@ class NeomFrequencyPainterEngine extends ChangeNotifier
   // =========================
   static const int bufferSize = 512;
   final List<double> _samples = List.filled(bufferSize, 0.0, growable: false);
+  final List<double> _leftSamples = List.filled(bufferSize, 0.0, growable: false);
+  final List<double> _rightSamples = List.filled(bufferSize, 0.0, growable: false);
   int _writeIndex = 0;
+  bool _hasStereoSamples = false;
 
   List<double> get samples => _samples;
+  List<double> get leftSamples => _leftSamples;
+  List<double> get rightSamples => _rightSamples;
+
+  /// Current ring-buffer write pointer (index of oldest sample).
+  int get writeIndex => _writeIndex;
+
+  /// True once stereo L/R samples have been pushed via [pushSample].
+  bool get hasStereoSamples => _hasStereoSamples;
 
   /// Increments on every sample written.
   ///
@@ -197,10 +208,46 @@ class NeomFrequencyPainterEngine extends ChangeNotifier
   int get sampleRevision => _sampleRevision;
   int _sampleRevision = 0;
 
-  void pushSample(double value) {
-    _samples[_writeIndex] = value.clamp(-1.0, 1.0);
+  void pushSample(double value, {double? left, double? right}) {
+    final safeMix = value.isFinite ? value.clamp(-1.0, 1.0) : 0.0;
+    _samples[_writeIndex] = safeMix;
+    if (left != null && right != null) {
+      _leftSamples[_writeIndex] = left.isFinite ? left.clamp(-1.0, 1.0) : 0.0;
+      _rightSamples[_writeIndex] = right.isFinite ? right.clamp(-1.0, 1.0) : 0.0;
+      _hasStereoSamples = true;
+    } else {
+      _leftSamples[_writeIndex] = safeMix;
+      _rightSamples[_writeIndex] = safeMix;
+    }
     _writeIndex = (_writeIndex + 1) % bufferSize;
     _sampleRevision++;
+  }
+
+  /// Zero-allocation chronological sample access (0 = oldest, bufferSize-1 = newest).
+  double sampleAtOrdered(int index) => _samples[(_writeIndex + index) % bufferSize];
+
+  double leftSampleAtOrdered(int index) =>
+      _leftSamples[(_writeIndex + index) % bufferSize];
+
+  double rightSampleAtOrdered(int index) =>
+      _rightSamples[(_writeIndex + index) % bufferSize];
+
+  /// Chronologically ordered snapshot (oldest → newest) eliminating the ring seam.
+  List<double> copyOrderedSamples() => _copyOrdered(_samples);
+  List<double> copyOrderedLeftSamples() => _copyOrdered(_leftSamples);
+  List<double> copyOrderedRightSamples() => _copyOrdered(_rightSamples);
+
+  List<double> _copyOrdered(List<double> ring) {
+    final out = List<double>.filled(bufferSize, 0.0, growable: false);
+    final idx = _writeIndex;
+    final tail = bufferSize - idx;
+    for (var i = 0; i < tail; i++) {
+      out[i] = ring[idx + i];
+    }
+    for (var i = 0; i < idx; i++) {
+      out[tail + i] = ring[i];
+    }
+    return out;
   }
 
   double _phaseL = 0.0;

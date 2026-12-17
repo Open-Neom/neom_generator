@@ -1,5 +1,3 @@
-import 'dart:math' as math; // Necesario para calcular la nota musical
-
 import 'package:enum_to_string/enum_to_string.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
@@ -30,6 +28,7 @@ import 'package:sint/sint.dart';
 
 import '../../utils/constants/generator_translation_constants.dart';
 import '../../utils/constants/neom_generator_constants.dart';
+import '../../utils/musical_note_helper.dart';
 import '../chamber/chamber_controller.dart';
 import '../chamber/chamber_preset_controller.dart';
 import '../neom_generator_controller.dart';
@@ -334,20 +333,17 @@ Widget buildAxisIndicator(String label, double value, Color color) {
 }
 
 // --- LÓGICA MATEMÁTICA PARA NOTAS ---
-String getNoteFromFrequency(double frequency) {
-  if (frequency <= 0) return "--";
-  // Fórmula: n = 12 * log2(f / 440) + 69
-  // 69 es el número MIDI de A4 (440Hz)
-  final n = 12 * (math.log(frequency / 440) / math.log(2)) + 69;
-  final midiNumber = n.round();
-
-  final notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-  final octave = (midiNumber ~/ 12) - 1;
-  final noteIndex = midiNumber % 12;
-
-  if (midiNumber < 0 || noteIndex < 0) return "?";
-
-  return "${notes[noteIndex]}$octave";
+String getNoteFromFrequency(
+  double frequency, {
+  double a4ReferenceHz = MusicalNoteHelper.standardA4,
+}) {
+  if (!frequency.isFinite || frequency <= 0) return "--";
+  final match = MusicalNoteHelper.fromFrequency(
+    frequency,
+    a4ReferenceHz: a4ReferenceHz,
+  );
+  if (match == null) return "?";
+  return match.label;
 }
 
 Widget buildCompactStat(String label, String value, Color color) {

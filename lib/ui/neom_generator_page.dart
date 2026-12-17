@@ -19,6 +19,7 @@ import '../utils/constants/generator_translation_constants.dart';
 import '../utils/constants/neom_generator_constants.dart';
 import '../utils/constants/neom_slider_constants.dart';
 import '../utils/enums/neom_numeric_target.dart';
+import '../utils/musical_note_helper.dart';
 import 'neom_generator_controller.dart';
 import 'painters/lissajous_painter.dart';
 import 'painters/mic_waveform_painter.dart';
@@ -33,6 +34,7 @@ import 'widgets/chamber_controls.dart';
 import 'widgets/chamber_practice_tools.dart';
 import 'widgets/generator_widgets.dart';
 import 'widgets/incienso_review_modal.dart';
+import 'widgets/oscilloscope_note_badge.dart';
 import 'widgets/signal_paint.dart';
 import 'widgets/visual_animation.dart';
 
@@ -453,6 +455,21 @@ class NeomGeneratorPage extends StatelessWidget {
               ),
             ),
             Positioned(
+              left: 6,
+              top: 6,
+              right: 6,
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: Obx(
+                  () => OscilloscopeNoteBadge(
+                    key: const ValueKey('chamber-mobile-osc-note'),
+                    frequencyHz: controller.currentFreq.value,
+                    beatHz: controller.currentBeat.value,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
               right: 0,
               bottom: 0,
               child: IconButton(
@@ -605,7 +622,15 @@ class NeomGeneratorPage extends StatelessWidget {
             ),
             ChamberParameterLabel(
               AppTranslationConstants.musicalNote.tr,
-              getNoteFromFrequency(controller.currentFreq.value),
+              () {
+                final match = MusicalNoteHelper.fromFrequency(
+                  controller.currentFreq.value,
+                );
+                if (match == null) {
+                  return getNoteFromFrequency(controller.currentFreq.value);
+                }
+                return '${match.bilingualLabel} (${match.formattedCents})';
+              }(),
             ),
             ChamberParameterLabel(
               GeneratorTranslationConstants.waveLength.tr,

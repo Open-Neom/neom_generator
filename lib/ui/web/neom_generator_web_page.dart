@@ -33,6 +33,7 @@ import '../widgets/camara_neom_tutorial.dart';
 import '../widgets/chamber_controls.dart';
 import '../widgets/chamber_practice_tools.dart';
 import '../widgets/generator_widgets.dart';
+import '../widgets/oscilloscope_note_badge.dart';
 import '../widgets/signal_paint.dart';
 import '../widgets/visual_animation.dart';
 
@@ -560,7 +561,6 @@ class NeomGeneratorWebPage extends StatelessWidget {
 
   Widget _buildCircularSliders(BuildContext context, {required double size}) {
     return Obx(() {
-      getNoteFromFrequency(controller.currentFreq.value);
       final posX = controller.posX.value;
       final posY = controller.posY.value;
       final posZ = controller.posZ.value;
@@ -777,21 +777,42 @@ class NeomGeneratorWebPage extends StatelessWidget {
         SizedBox(
           height: height,
           width: double.infinity,
-          child: Obx(() {
-            final playing = controller.isPlaying.value;
-            final timeScale = controller.oscTimeScale.value;
-            return SignalPaint(
-              active: playing,
-              respectReducedMotion: false,
-              builder: (repaint) => OscilloscopePainter(
-                engine: controller.painterEngine,
-                repaint: repaint,
-                signalColor: AppColor.bondiBlue,
-                gridColor: Colors.white12,
-                timeScale: timeScale,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Obx(() {
+                  final playing = controller.isPlaying.value;
+                  final timeScale = controller.oscTimeScale.value;
+                  return SignalPaint(
+                    active: playing,
+                    respectReducedMotion: false,
+                    builder: (repaint) => OscilloscopePainter(
+                      engine: controller.painterEngine,
+                      repaint: repaint,
+                      signalColor: AppColor.bondiBlue,
+                      gridColor: Colors.white12,
+                      timeScale: timeScale,
+                    ),
+                  );
+                }),
               ),
-            );
-          }),
+              Positioned(
+                left: 6,
+                top: 6,
+                right: 6,
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: Obx(
+                    () => OscilloscopeNoteBadge(
+                      key: const ValueKey('chamber-web-osc-note'),
+                      frequencyHz: controller.currentFreq.value,
+                      beatHz: controller.currentBeat.value,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
         Row(
           children: [

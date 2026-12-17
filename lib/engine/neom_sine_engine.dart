@@ -524,7 +524,15 @@ class NeomSineEngine {
         final double rawVisual = ((lSample + rSample) * 0.5 + subSample) / 32767.0;
         final double visualSample =
             rawVisual.isFinite ? rawVisual.clamp(-1.0, 1.0) : 0.0;
-        painterEngine?.pushSample(visualSample);
+        final double visualLeft =
+            mixedL.isFinite ? (mixedL / 32767.0).clamp(-1.0, 1.0) : 0.0;
+        final double visualRight =
+            mixedR.isFinite ? (mixedR / 32767.0).clamp(-1.0, 1.0) : 0.0;
+        painterEngine?.pushSample(
+          visualSample,
+          left: visualLeft,
+          right: visualRight,
+        );
         painterEngine?.updatePhases(
           phaseL: _phaseL + phaseOffset,
           phaseR: _phaseR + phaseOffset,
@@ -600,8 +608,16 @@ class NeomSineEngine {
         final double rawVisual = (rawSampleL + rawSampleR) * 0.5 / 32767.0;
         final double visualSample =
             rawVisual.isFinite ? rawVisual.clamp(-1.0, 1.0) : 0.0;
+        final double visualLeft =
+            rawSampleL.isFinite ? (rawSampleL / 32767.0).clamp(-1.0, 1.0) : 0.0;
+        final double visualRight =
+            rawSampleR.isFinite ? (rawSampleR / 32767.0).clamp(-1.0, 1.0) : 0.0;
 
-        painterEngine?.pushSample(visualSample);
+        painterEngine?.pushSample(
+          visualSample,
+          left: visualLeft,
+          right: visualRight,
+        );
         painterEngine?.updatePhases(
           phaseL: _phaseL + phaseOffset,
           phaseR: _phaseR + phaseOffset,
