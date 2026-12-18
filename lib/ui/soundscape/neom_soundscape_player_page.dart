@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:neom_core/domain/model/neom/neom_neuro_state.dart';
 import 'package:neom_core/utils/constants/app_route_constants.dart';
 import 'package:sint/sint.dart';
 
@@ -13,11 +12,13 @@ import '../../engine/neom_soundscape_engine.dart';
 import '../../utils/musical_note_helper.dart';
 import 'neom_mandala_vortex_painter.dart';
 
-/// Fullscreen hypnotic audiovisual player for Cyberneom's real-time hybrid
-/// soundscape engine (Binaural Drone + Vocal Formant Omming + Atmosphere +
-/// Bundled WAV / DSP Gong, Singing Bowl, Bansuri Flute & Wind Chimes).
+/// Fullscreen sensory sanctuary player for Cyberneom's real-time hybrid
+/// Mantras & Soundscapes (Binaural Drone + Vocal Formant Omming + Atmosphere +
+/// Gong, Singing Bowl, Bansuri Flute & Wind Chimes).
 ///
-/// Tap the cosmic mandala canvas to enter pure distraction-free meditation mode.
+/// Designed to feel warm, artistic, and hypnotic (distinct from Cámara Neom's
+/// scientific cockpit), while still letting experienced users open "Adaptar"
+/// to tune every sound layer and exact Hz to their taste.
 class NeomSoundscapePlayerPage extends StatefulWidget {
   final NeomSoundscapePreset? initialPreset;
   final bool autoStart;
@@ -46,7 +47,7 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
   bool _isPlaying = false;
   bool _handOffToChamber = false;
 
-  // Live customizable parameters (initialized from active preset)
+  // Live customizable parameters
   late double _carrierHz;
   late double _binauralBeatHz;
   late double _masterVolume;
@@ -60,6 +61,11 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
   late NeomInstrumentType _instrument;
   late double _instrumentMix;
   late double _instrumentIntervalSeconds;
+
+  // Saved mix values for quick one-tap layer mute/unmute pills
+  double _savedOmmingMix = 0.65;
+  double _savedAirMix = 0.35;
+  double _savedInstrumentMix = 0.55;
 
   // Session timer (0 = infinite)
   int _timerMinutes = 0;
@@ -79,7 +85,8 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
       final dt = (elapsed - _lastTick).inMicroseconds / 1e6;
       _lastTick = elapsed;
       if (!mounted) return;
-      final speed = _engine.isPlaying ? 1.0 : 0.25;
+      // Always actively flowing — slightly deeper/slower when paused, full alive flow when playing
+      final speed = _engine.isPlaying ? 1.15 : 0.65;
       setState(() {
         _timeSeconds += dt.clamp(0.0, 0.05) * speed;
         _isPlaying = _engine.isPlaying;
@@ -128,16 +135,20 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
     _preset = preset;
     _carrierHz = preset.carrierHz;
     _binauralBeatHz = preset.binauralBeatHz;
-    _masterVolume = _engine.volume.clamp(0.45, 0.9);
+    _masterVolume = _engine.volume.clamp(0.50, 0.90);
     _droneMix = preset.droneMix;
     _droneWarmth = preset.droneWarmth;
     _ommingMix = preset.ommingMix;
+    _savedOmmingMix = preset.ommingMix > 0.05 ? preset.ommingMix : 0.65;
     _ommingCycleSeconds = preset.ommingCycleSeconds;
     _mantra = preset.mantra;
     _atmosphere = preset.atmosphere;
     _airMix = preset.airMix;
+    _savedAirMix = preset.airMix > 0.05 ? preset.airMix : 0.35;
     _instrument = preset.instrument;
     _instrumentMix = preset.instrumentMix;
+    _savedInstrumentMix =
+        preset.instrumentMix > 0.05 ? preset.instrumentMix : 0.55;
     _instrumentIntervalSeconds = preset.instrumentIntervalSeconds;
 
     if (resetEngine) {
@@ -176,7 +187,6 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
       await _engine.start();
       if (mounted) setState(() => _isPlaying = _engine.isPlaying);
     } catch (_) {
-      // Browser autoplay restriction or audio focus issue — user can tap Play.
       if (mounted) setState(() => _isPlaying = _engine.isPlaying);
     }
   }
@@ -201,12 +211,58 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
     });
     if (!_engine.isPlaying) {
       unawaited(_startPlayback());
-    } else {
-      // Gently ring the new preset's signature instrument on switch
-      if (next.instrument != NeomInstrumentType.none) {
-        _engine.soundscape.triggerInstrument(next.instrument);
-      }
+    } else if (next.instrument != NeomInstrumentType.none) {
+      _engine.soundscape.triggerInstrument(next.instrument);
     }
+  }
+
+  void _toggleQuickOmming() {
+    setState(() {
+      if (_ommingMix > 0.02 && _mantra != NeomMantraVoice.none) {
+        _savedOmmingMix = _ommingMix;
+        _ommingMix = 0.0;
+      } else {
+        if (_mantra == NeomMantraVoice.none) _mantra = _preset.mantra;
+        if (_mantra == NeomMantraVoice.none) _mantra = NeomMantraVoice.om;
+        _ommingMix = _savedOmmingMix;
+      }
+      _syncToEngine();
+    });
+  }
+
+  void _toggleQuickAir() {
+    setState(() {
+      if (_airMix > 0.02 && _atmosphere != NeomAtmosphereType.none) {
+        _savedAirMix = _airMix;
+        _airMix = 0.0;
+      } else {
+        if (_atmosphere == NeomAtmosphereType.none) {
+          _atmosphere = _preset.atmosphere == NeomAtmosphereType.none
+              ? NeomAtmosphereType.cosmicWind
+              : _preset.atmosphere;
+        }
+        _airMix = _savedAirMix;
+      }
+      _syncToEngine();
+    });
+  }
+
+  void _toggleQuickInstrument() {
+    setState(() {
+      if (_instrumentMix > 0.02 && _instrument != NeomInstrumentType.none) {
+        _savedInstrumentMix = _instrumentMix;
+        _instrumentMix = 0.0;
+      } else {
+        if (_instrument == NeomInstrumentType.none) {
+          _instrument = _preset.instrument == NeomInstrumentType.none
+              ? NeomInstrumentType.tibetanGong
+              : _preset.instrument;
+        }
+        _instrumentMix = _savedInstrumentMix;
+        _engine.soundscape.triggerInstrument(_instrument);
+      }
+      _syncToEngine();
+    });
   }
 
   void _openInChamber() {
@@ -237,14 +293,29 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
     return '$mins:$secs';
   }
 
+  String _poeticSubtitle(String locale) {
+    final parts = <String>[
+      if (_mantra != NeomMantraVoice.none && _ommingMix > 0.02)
+        locale == 'es' ? 'Canto ${_mantra.label}' : '${_mantra.label} Chant',
+      if (_instrument != NeomInstrumentType.none && _instrumentMix > 0.02)
+        _instrument.label(locale),
+      if (_atmosphere != NeomAtmosphereType.none && _airMix > 0.02)
+        _atmosphere.label(locale),
+    ];
+    if (parts.isEmpty) {
+      return locale == 'es'
+          ? 'Resonancia pura de fondo'
+          : 'Pure ambient resonance';
+    }
+    return parts.join(' · ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final locale = Sint.locale?.languageCode ?? 'es';
     final isEs = locale == 'es';
     final snap = _engine.soundscape.snapshot;
     final audioSnap = _engine.audioSession;
-    final note = MusicalNoteHelper.fromFrequency(_carrierHz);
-    final bandState = NeomNeuroState.fromBinauralBeatHz(_binauralBeatHz);
     final primary = Color(_preset.primaryColorValue);
     final secondary = Color(_preset.secondaryColorValue);
     final glow = Color(_preset.glowColorValue);
@@ -253,12 +324,17 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
         ? _mantra.glyph
         : _preset.centerGlyph;
 
+    final omActive = _mantra != NeomMantraVoice.none && _ommingMix > 0.02;
+    final airActive = _atmosphere != NeomAtmosphereType.none && _airMix > 0.02;
+    final instActive =
+        _instrument != NeomInstrumentType.none && _instrumentMix > 0.02;
+
     return Scaffold(
-      backgroundColor: const Color(0xFF04050B),
+      backgroundColor: const Color(0xFF03040A),
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // ─── Live 60 FPS Cosmic Nebula Vortex + Reactive Mandala ───
+          // ─── Live 60 FPS Cosmic Tunnel + Reactive Sacred Mandala ───
           GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => setState(() => _hudVisible = !_hudVisible),
@@ -271,7 +347,7 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                 petalCount: _preset.petalCount,
                 style: _preset.visualStyle,
                 centerGlyph: activeGlyph,
-                ommingLevel: _isPlaying ? snap.ommingLevel : 0.22,
+                ommingLevel: _isPlaying ? snap.ommingLevel : 0.35,
                 instrumentPulse: _isPlaying ? snap.instrumentPulse : 0.0,
                 beatPhase: audioSnap.beatPhase,
               ),
@@ -279,9 +355,9 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
             ),
           ),
 
-          // ─── Top Bar HUD ───
+          // ─── Warm Non-Scientific Top Header ───
           AnimatedOpacity(
-            duration: const Duration(milliseconds: 280),
+            duration: const Duration(milliseconds: 300),
             opacity: _hudVisible ? 1.0 : 0.0,
             child: IgnorePointer(
               ignoring: !_hudVisible,
@@ -289,7 +365,7 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                 child: Column(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
                       child: Row(
                         children: [
                           _glassIconBtn(
@@ -306,65 +382,78 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                                   _preset.getName(locale),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: Colors.white,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
                                     letterSpacing: 0.2,
+                                    shadows: [
+                                      Shadow(
+                                        color: glow.withValues(alpha: 0.55),
+                                        blurRadius: 12,
+                                      ),
+                                    ],
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${_carrierHz.toStringAsFixed(1)} Hz${note != null ? ' · ${note.bilingualLabel}' : ''} · Δ ${_binauralBeatHz.toStringAsFixed(1)} Hz ${bandState.name.toUpperCase()}',
+                                  _poeticSubtitle(locale),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: glow.withValues(alpha: 0.92),
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
                               ],
                             ),
                           ),
                           const SizedBox(width: 8),
-                          _timerChip(glow, isEs),
+                          _timerChip(glow),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    // Live layer activity indicator strip
+                    const SizedBox(height: 10),
+
+                    // Interactive one-tap sound layer toggles (no technical %)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
+                        spacing: 8,
+                        runSpacing: 6,
                         alignment: WrapAlignment.center,
                         children: [
-                          _layerStatusChip(
-                            label: 'Drone ${(_droneMix * 100).round()}%',
-                            active: _droneMix > 0.02,
-                            color: primary,
+                          _interactiveLayerPill(
+                            icon: Icons.record_voice_over_rounded,
+                            label: omActive
+                                ? '${_mantra.glyph} ${_mantra.label}'
+                                : 'Omming',
+                            active: omActive,
+                            pulsing: omActive && snap.ommingLevel > 0.14,
+                            color: glow,
+                            onTap: _toggleQuickOmming,
                           ),
-                          if (_mantra != NeomMantraVoice.none && _ommingMix > 0.02)
-                            _layerStatusChip(
-                              label: 'Omming ${_mantra.label}',
-                              active: snap.ommingLevel > 0.12,
-                              color: glow,
-                            ),
-                          if (_atmosphere != NeomAtmosphereType.none && _airMix > 0.02)
-                            _layerStatusChip(
-                              label: _atmosphere.label(locale),
-                              active: _isPlaying,
-                              color: Colors.cyanAccent,
-                            ),
-                          if (_instrument != NeomInstrumentType.none &&
-                              _instrumentMix > 0.02)
-                            _layerStatusChip(
-                              label: _instrument.label(locale),
-                              active: snap.instrumentPulse > 0.12,
-                              color: secondary,
-                            ),
+                          _interactiveLayerPill(
+                            icon: Icons.air_rounded,
+                            label: airActive
+                                ? _atmosphere.label(locale)
+                                : (isEs ? 'Ambiente' : 'Ambience'),
+                            active: airActive,
+                            pulsing: airActive && _isPlaying,
+                            color: Colors.cyanAccent,
+                            onTap: _toggleQuickAir,
+                          ),
+                          _interactiveLayerPill(
+                            icon: Icons.music_note_rounded,
+                            label: instActive
+                                ? _instrument.label(locale)
+                                : (isEs ? 'Instrumento' : 'Instrument'),
+                            active: instActive,
+                            pulsing: instActive && snap.instrumentPulse > 0.12,
+                            color: secondary,
+                            onTap: _toggleQuickInstrument,
+                          ),
                         ],
                       ),
                     ),
@@ -374,20 +463,20 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
             ),
           ),
 
-          // ─── Bottom Controls & Quick Preset Strip ───
+          // ─── Bottom Sanctuary Controls & Quick Preset Strip ───
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
             child: AnimatedOpacity(
-              duration: const Duration(milliseconds: 280),
+              duration: const Duration(milliseconds: 300),
               opacity: _hudVisible ? 1.0 : 0.0,
               child: IgnorePointer(
                 ignoring: !_hudVisible,
                 child: Container(
                   padding: EdgeInsets.fromLTRB(
                     14,
-                    16,
+                    22,
                     14,
                     MediaQuery.of(context).padding.bottom + 14,
                   ),
@@ -397,17 +486,17 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                       end: Alignment.bottomCenter,
                       colors: [
                         Colors.transparent,
-                        Color(0xCC04050B),
-                        Color(0xF204050B),
+                        Color(0xC803040A),
+                        Color(0xF503040A),
                       ],
                     ),
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Quick Preset Switcher Strip
+                      // Visual Mantra Preset Switcher Strip
                       SizedBox(
-                        height: 36,
+                        height: 40,
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           itemCount: NeomSoundscapeCatalog.all.length,
@@ -416,24 +505,32 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                             final item = NeomSoundscapeCatalog.all[idx];
                             final selected = item.id == _preset.id;
                             final c = Color(item.primaryColorValue);
+                            final g = Color(item.glowColorValue);
                             return InkWell(
-                              borderRadius: BorderRadius.circular(18),
+                              borderRadius: BorderRadius.circular(20),
                               onTap: () => _selectPreset(item),
                               child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 180),
+                                duration: const Duration(milliseconds: 200),
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 11,
-                                  vertical: 6,
+                                  horizontal: 13,
+                                  vertical: 7,
                                 ),
                                 decoration: BoxDecoration(
+                                  gradient: selected
+                                      ? LinearGradient(
+                                          colors: [
+                                            c.withValues(alpha: 0.72),
+                                            g.withValues(alpha: 0.32),
+                                          ],
+                                        )
+                                      : null,
                                   color: selected
-                                      ? c.withValues(alpha: 0.42)
+                                      ? null
                                       : Colors.white.withValues(alpha: 0.08),
-                                  borderRadius: BorderRadius.circular(18),
+                                  borderRadius: BorderRadius.circular(20),
                                   border: Border.all(
-                                    color: selected
-                                        ? Color(item.glowColorValue)
-                                        : Colors.white12,
+                                    color: selected ? g : Colors.white12,
+                                    width: selected ? 1.3 : 1.0,
                                   ),
                                 ),
                                 child: Row(
@@ -442,11 +539,9 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                                     Text(
                                       item.centerGlyph,
                                       style: TextStyle(
-                                        color: selected
-                                            ? Colors.white
-                                            : Color(item.glowColorValue),
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
+                                        color: selected ? Colors.white : g,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
                                       ),
                                     ),
                                     const SizedBox(width: 6),
@@ -456,7 +551,7 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                                         color: selected
                                             ? Colors.white
                                             : Colors.white70,
-                                        fontSize: 11.5,
+                                        fontSize: 12,
                                         fontWeight: selected
                                             ? FontWeight.w700
                                             : FontWeight.w500,
@@ -469,18 +564,20 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                           },
                         ),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 16),
 
-                      // Primary Action Bar
+                      // Primary Sensory Action Bar
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          // Manual Gong / Bowl / Flute Strike
+                          // One-tap Instrument Resonance Strike
                           _actionPill(
-                            icon: Icons.notifications_active_outlined,
+                            icon: Icons.notifications_active_rounded,
                             label: _instrument == NeomInstrumentType.none
-                                ? (isEs ? 'Gong' : 'Gong')
-                                : _instrument.label(locale).split(' ').first,
+                                ? (isEs ? 'Sonar Gong' : 'Ring Gong')
+                                : (isEs
+                                      ? 'Sonar ${_instrument.label(locale).split(' ').first}'
+                                      : 'Play ${_instrument.label(locale).split(' ').first}'),
                             color: secondary,
                             onTap: () {
                               final target = _instrument == NeomInstrumentType.none
@@ -494,34 +591,38 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                           ),
                           const SizedBox(width: 14),
 
-                          // Central Play / Pause OM Orb
+                          // Central Luminous Play / Pause Orb
                           GestureDetector(
                             key: const ValueKey('soundscape-play-toggle'),
                             onTap: _togglePlayback,
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 220),
-                              width: 66,
-                              height: 66,
+                              width: 70,
+                              height: 70,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 gradient: RadialGradient(
                                   colors: [
-                                    glow.withValues(alpha: _isPlaying ? 0.92 : 0.65),
+                                    Colors.white.withValues(alpha: 0.45),
+                                    glow.withValues(
+                                      alpha: _isPlaying ? 0.95 : 0.72,
+                                    ),
                                     primary,
                                   ],
+                                  stops: const [0.0, 0.45, 1.0],
                                 ),
                                 boxShadow: [
                                   BoxShadow(
                                     color: glow.withValues(
-                                      alpha: _isPlaying ? 0.55 : 0.25,
+                                      alpha: _isPlaying ? 0.65 : 0.30,
                                     ),
-                                    blurRadius: _isPlaying ? 22 : 10,
-                                    spreadRadius: _isPlaying ? 2 : 0,
+                                    blurRadius: _isPlaying ? 26 : 12,
+                                    spreadRadius: _isPlaying ? 3 : 0,
                                   ),
                                 ],
                                 border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.7),
-                                  width: 1.6,
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                  width: 1.8,
                                 ),
                               ),
                               child: Icon(
@@ -529,42 +630,42 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                                     ? Icons.pause_rounded
                                     : Icons.play_arrow_rounded,
                                 color: Colors.white,
-                                size: 34,
+                                size: 36,
                               ),
                             ),
                           ),
                           const SizedBox(width: 14),
 
-                          // Live Custom Mixer Button
+                          // Friendly "Adaptar" Customizer Button
                           _actionPill(
                             key: const ValueKey('soundscape-mixer-button'),
-                            icon: Icons.tune_rounded,
-                            label: isEs ? 'Mezcla' : 'Mixer',
+                            icon: Icons.auto_fix_high_rounded,
+                            label: isEs ? 'Adaptar' : 'Customize',
                             color: glow,
                             onTap: () => _openMixerSheet(context, locale, isEs),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
                             isEs
-                                ? 'Toca el mandala para ocultar controles'
-                                : 'Tap the mandala to hide controls',
+                                ? 'Toca el mandala para modo inmersivo'
+                                : 'Tap the mandala for pure immersion',
                             style: const TextStyle(
                               color: Colors.white38,
-                              fontSize: 11,
+                              fontSize: 11.5,
                             ),
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 12),
                           InkWell(
                             onTap: _openInChamber,
                             child: Text(
                               isEs ? 'Cámara Neom →' : 'Neom Chamber →',
                               style: TextStyle(
-                                color: glow.withValues(alpha: 0.85),
+                                color: glow.withValues(alpha: 0.88),
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -599,7 +700,7 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
     );
   }
 
-  Widget _timerChip(Color glow, bool isEs) {
+  Widget _timerChip(Color glow) {
     return InkWell(
       borderRadius: BorderRadius.circular(18),
       onTap: () {
@@ -611,25 +712,22 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
         });
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
         decoration: BoxDecoration(
           color: Colors.black.withValues(alpha: 0.48),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: glow.withValues(alpha: 0.4)),
+          border: Border.all(color: glow.withValues(alpha: 0.42)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.timer_outlined, color: glow, size: 15),
+            Icon(Icons.timelapse_rounded, color: glow, size: 15),
             const SizedBox(width: 5),
             Text(
-              _timerMinutes == 0
-                  ? '∞ ${_formatElapsed()}'
-                  : _formatElapsed(),
+              _timerMinutes == 0 ? '∞ ${_formatElapsed()}' : _formatElapsed(),
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 12,
-                fontFamily: 'Courier',
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -639,29 +737,60 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
     );
   }
 
-  Widget _layerStatusChip({
+  Widget _interactiveLayerPill({
+    required IconData icon,
     required String label,
     required bool active,
+    required bool pulsing,
     required Color color,
+    required VoidCallback onTap,
   }) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: active
-            ? color.withValues(alpha: 0.28)
-            : Colors.black.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: active ? color.withValues(alpha: 0.85) : Colors.white12,
-        ),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: active ? Colors.white : Colors.white60,
-          fontSize: 10.5,
-          fontWeight: FontWeight.w600,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 240),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+          decoration: BoxDecoration(
+            color: active
+                ? color.withValues(alpha: pulsing ? 0.34 : 0.18)
+                : Colors.black.withValues(alpha: 0.36),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: active
+                  ? color.withValues(alpha: pulsing ? 0.95 : 0.55)
+                  : Colors.white12,
+            ),
+            boxShadow: pulsing
+                ? [
+                    BoxShadow(
+                      color: color.withValues(alpha: 0.35),
+                      blurRadius: 10,
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 13.5,
+                color: active ? color : Colors.white38,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  color: active ? Colors.white : Colors.white54,
+                  fontSize: 11.5,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -676,7 +805,7 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
   }) {
     return Material(
       key: key,
-      color: Colors.black.withValues(alpha: 0.45),
+      color: Colors.black.withValues(alpha: 0.50),
       borderRadius: BorderRadius.circular(24),
       child: InkWell(
         borderRadius: BorderRadius.circular(24),
@@ -685,7 +814,7 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: color.withValues(alpha: 0.45)),
+            border: Border.all(color: color.withValues(alpha: 0.50)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -708,7 +837,7 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
   }
 
   // ═══════════════════════════════════════════════════════════
-  //  REAL-TIME 4-LAYER CUSTOM MIXER SHEET
+  //  FRIENDLY "ADAPTAR A TU GUSTO" CUSTOMIZER SHEET
   // ═══════════════════════════════════════════════════════════
 
   void _openMixerSheet(BuildContext context, String locale, bool isEs) {
@@ -719,9 +848,9 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xF50B0D18),
+      backgroundColor: const Color(0xF60B0D1A),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
       builder: (sheetCtx) {
         return StatefulBuilder(
@@ -733,7 +862,6 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
             }
 
             final note = MusicalNoteHelper.fromFrequency(_carrierHz);
-            final assetsActive = _engine.soundscape.hasLoadedAssets;
 
             return DraggableScrollableSheet(
               initialChildSize: 0.78,
@@ -755,128 +883,40 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                         ),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     Row(
                       children: [
-                        Icon(Icons.tune_rounded, color: glow, size: 22),
+                        Icon(Icons.auto_fix_high_rounded, color: glow, size: 22),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            isEs
-                                ? 'Mezclador Híbrido en Tiempo Real'
-                                : 'Real-Time Hybrid Mixer',
+                            isEs ? 'Adapta tu experiencia' : 'Customize your sanctuary',
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: (assetsActive
-                                    ? Colors.greenAccent
-                                    : Colors.amberAccent)
-                                .withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            assetsActive ? 'WAV + DSP' : 'DSP Live',
-                            style: TextStyle(
-                              color: assetsActive
-                                  ? Colors.greenAccent
-                                  : Colors.amberAccent,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
-
-                    // ─── 1. CARRIER & BINAURAL DRONE ───
-                    _mixerSectionHeader(
+                    const SizedBox(height: 4),
+                    Text(
                       isEs
-                          ? '1. Frecuencia de Fondo & Binaural'
-                          : '1. Carrier Frequency & Binaural Drone',
-                      '${_carrierHz.toStringAsFixed(1)} Hz${note != null ? ' · ${note.label}' : ''} · Δ ${_binauralBeatHz.toStringAsFixed(1)} Hz',
-                      primary,
+                          ? 'Combina a tu gusto la voz Omming, el ambiente natural, los instrumentos y el tono de fondo.'
+                          : 'Shape the Omming voice, natural ambience, instruments, and background tone to your taste.',
+                      style: const TextStyle(
+                        color: Colors.white60,
+                        fontSize: 12.5,
+                        height: 1.35,
+                      ),
                     ),
-                    _sliderRow(
-                      label: isEs ? 'Frecuencia base' : 'Base frequency',
-                      valueText: '${_carrierHz.toStringAsFixed(1)} Hz',
-                      value: _carrierHz.clamp(60.0, 600.0),
-                      min: 60.0,
-                      max: 600.0,
-                      color: glow,
-                      onChanged: (v) => update(() => _carrierHz = v),
-                    ),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: const [
-                        (126.22, '126.2'),
-                        (136.10, '136.1 OM'),
-                        (174.0, '174'),
-                        (194.18, '194.2'),
-                        (221.23, '221.2'),
-                        (432.0, '432'),
-                        (528.0, '528'),
-                      ].map((entry) {
-                        final selected = (_carrierHz - entry.$1).abs() < 0.8;
-                        return ChoiceChip(
-                          label: Text(entry.$2, style: const TextStyle(fontSize: 11)),
-                          selected: selected,
-                          selectedColor: glow.withValues(alpha: 0.28),
-                          backgroundColor: Colors.white10,
-                          labelStyle: TextStyle(
-                            color: selected ? Colors.white : Colors.white70,
-                          ),
-                          onSelected: (_) => update(() => _carrierHz = entry.$1),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 8),
-                    _sliderRow(
-                      label: isEs ? 'Batimiento binaural (Δ)' : 'Binaural beat (Δ)',
-                      valueText: '${_binauralBeatHz.toStringAsFixed(1)} Hz',
-                      value: _binauralBeatHz.clamp(0.0, 40.0),
-                      min: 0.0,
-                      max: 40.0,
-                      color: glow,
-                      onChanged: (v) => update(() => _binauralBeatHz = v),
-                    ),
-                    _sliderRow(
-                      label: isEs ? 'Nivel del drone' : 'Drone level',
-                      valueText: '${(_droneMix * 100).round()}%',
-                      value: _droneMix,
-                      min: 0.0,
-                      max: 1.0,
-                      color: primary,
-                      onChanged: (v) => update(() => _droneMix = v),
-                    ),
-                    _sliderRow(
-                      label: isEs ? 'Calidez armónica (Sub + 5ª)' : 'Harmonic warmth',
-                      valueText: '${(_droneWarmth * 100).round()}%',
-                      value: _droneWarmth,
-                      min: 0.0,
-                      max: 1.0,
-                      color: primary,
-                      onChanged: (v) => update(() => _droneWarmth = v),
-                    ),
-                    const Divider(color: Colors.white12, height: 24),
+                    const SizedBox(height: 18),
 
-                    // ─── 2. OMMING / SEED MANTRA CHOIR ───
-                    _mixerSectionHeader(
-                      isEs
-                          ? '2. Omming / Coro Vocal (Afinado en Vivo)'
-                          : '2. Vocal Omming / Seed Mantra Choir',
-                      '${NeomSoundscapeEngine.foldToVocalRegister(_carrierHz).toStringAsFixed(1)} Hz · ${_ommingCycleSeconds.toStringAsFixed(1)}s',
+                    // ─── 1. VOZ OMMING / MANTRA ───
+                    _sectionTitle(
+                      isEs ? 'Voz Omming & Mantra' : 'Omming Voice & Mantra',
+                      Icons.record_voice_over_rounded,
                       glow,
                     ),
                     Wrap(
@@ -887,9 +927,9 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                         return ChoiceChip(
                           label: Text(
                             m == NeomMantraVoice.none
-                                ? (isEs ? 'Apagado' : 'Off')
+                                ? (isEs ? 'Silencio' : 'Off')
                                 : '${m.glyph} ${m.label}',
-                            style: const TextStyle(fontSize: 11.5),
+                            style: const TextStyle(fontSize: 12),
                           ),
                           selected: selected,
                           selectedColor: glow.withValues(alpha: 0.30),
@@ -903,7 +943,7 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                     ),
                     const SizedBox(height: 6),
                     _sliderRow(
-                      label: isEs ? 'Volumen Omming' : 'Omming level',
+                      label: isEs ? 'Presencia vocal' : 'Voice level',
                       valueText: '${(_ommingMix * 100).round()}%',
                       value: _ommingMix,
                       min: 0.0,
@@ -912,8 +952,8 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                       onChanged: (v) => update(() => _ommingMix = v),
                     ),
                     _sliderRow(
-                      label: isEs ? 'Ciclo respiratorio' : 'Breath cycle',
-                      valueText: '${_ommingCycleSeconds.toStringAsFixed(1)} s',
+                      label: isEs ? 'Ritmo de canto' : 'Chant breath',
+                      valueText: '${_ommingCycleSeconds.toStringAsFixed(0)} s',
                       value: _ommingCycleSeconds.clamp(6.0, 18.0),
                       min: 6.0,
                       max: 18.0,
@@ -922,10 +962,10 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                     ),
                     const Divider(color: Colors.white12, height: 24),
 
-                    // ─── 3. ATMOSPHERE / AIR BED ───
-                    _mixerSectionHeader(
-                      isEs ? '3. Ambiente / Aire Continuo' : '3. Continuous Atmosphere',
-                      _atmosphere.label(locale),
+                    // ─── 2. AMBIENTE / AIRE ───
+                    _sectionTitle(
+                      isEs ? 'Ambiente & Aire' : 'Natural & Cosmic Ambience',
+                      Icons.air_rounded,
                       Colors.cyanAccent,
                     ),
                     Wrap(
@@ -934,7 +974,10 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                       children: NeomAtmosphereType.values.map((a) {
                         final selected = _atmosphere == a;
                         return ChoiceChip(
-                          label: Text(a.label(locale), style: const TextStyle(fontSize: 11.5)),
+                          label: Text(
+                            a.label(locale),
+                            style: const TextStyle(fontSize: 12),
+                          ),
                           selected: selected,
                           selectedColor: Colors.cyanAccent.withValues(alpha: 0.25),
                           backgroundColor: Colors.white10,
@@ -947,7 +990,7 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                     ),
                     const SizedBox(height: 6),
                     _sliderRow(
-                      label: isEs ? 'Nivel de ambiente' : 'Ambience level',
+                      label: isEs ? 'Intensidad' : 'Intensity',
                       valueText: '${(_airMix * 100).round()}%',
                       value: _airMix,
                       min: 0.0,
@@ -957,12 +1000,12 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                     ),
                     const Divider(color: Colors.white12, height: 24),
 
-                    // ─── 4. ORGANIC INSTRUMENTS (GONG / BOWL / FLUTE / CHIMES) ───
-                    _mixerSectionHeader(
+                    // ─── 3. INSTRUMENTOS (GONG, CUENCO, FLAUTA, CAMPANAS) ───
+                    _sectionTitle(
                       isEs
-                          ? '4. Instrumentos (Gong, Cuenco, Flauta)'
-                          : '4. Organic Instruments (Gong, Bowl, Flute)',
-                      _instrument.label(locale),
+                          ? 'Instrumentos (Gong, Cuenco, Flauta)'
+                          : 'Instruments (Gong, Bowl, Flute)',
+                      Icons.music_note_rounded,
                       secondary,
                     ),
                     Wrap(
@@ -973,7 +1016,7 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                         return ChoiceChip(
                           label: Text(
                             inst.label(locale),
-                            style: const TextStyle(fontSize: 11.5),
+                            style: const TextStyle(fontSize: 12),
                           ),
                           selected: selected,
                           selectedColor: secondary.withValues(alpha: 0.28),
@@ -983,7 +1026,8 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                           ),
                           onSelected: (_) {
                             update(() => _instrument = inst);
-                            if (inst != NeomInstrumentType.none && _engine.isPlaying) {
+                            if (inst != NeomInstrumentType.none &&
+                                _engine.isPlaying) {
                               _engine.soundscape.triggerInstrument(inst);
                             }
                           },
@@ -992,7 +1036,7 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                     ),
                     const SizedBox(height: 6),
                     _sliderRow(
-                      label: isEs ? 'Nivel de instrumento' : 'Instrument level',
+                      label: isEs ? 'Volumen' : 'Level',
                       valueText: '${(_instrumentMix * 100).round()}%',
                       value: _instrumentMix,
                       min: 0.0,
@@ -1001,13 +1045,14 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                       onChanged: (v) => update(() => _instrumentMix = v),
                     ),
                     _sliderRow(
-                      label: isEs ? 'Frecuencia de aparición' : 'Trigger interval',
+                      label: isEs ? 'Cada cuánto suena' : 'Spacing',
                       valueText: '${_instrumentIntervalSeconds.round()} s',
                       value: _instrumentIntervalSeconds.clamp(6.0, 30.0),
                       min: 6.0,
                       max: 30.0,
                       color: secondary,
-                      onChanged: (v) => update(() => _instrumentIntervalSeconds = v),
+                      onChanged: (v) =>
+                          update(() => _instrumentIntervalSeconds = v),
                     ),
                     const SizedBox(height: 8),
                     Row(
@@ -1016,15 +1061,21 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                           child: OutlinedButton.icon(
                             onPressed: () {
                               if (_instrument != NeomInstrumentType.none) {
-                                _engine.soundscape.triggerInstrument(_instrument);
+                                _engine.soundscape
+                                    .triggerInstrument(_instrument);
                               }
                             },
                             style: OutlinedButton.styleFrom(
                               foregroundColor: secondary,
-                              side: BorderSide(color: secondary.withValues(alpha: 0.55)),
+                              side: BorderSide(
+                                color: secondary.withValues(alpha: 0.55),
+                              ),
                             ),
-                            icon: const Icon(Icons.notifications_active_outlined, size: 18),
-                            label: Text(isEs ? 'Tocar ahora' : 'Trigger now'),
+                            icon: const Icon(
+                              Icons.notifications_active_rounded,
+                              size: 18,
+                            ),
+                            label: Text(isEs ? 'Escuchar ahora' : 'Play now'),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -1039,20 +1090,125 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                               foregroundColor: Colors.black,
                             ),
                             icon: const Icon(Icons.graphic_eq, size: 18),
-                            label: Text(isEs ? 'Ver en Cámara' : 'Open Chamber'),
+                            label: Text(
+                              isEs ? 'Cámara Neom' : 'Neom Chamber',
+                            ),
                           ),
                         ),
                       ],
                     ),
                     const Divider(color: Colors.white12, height: 24),
+
+                    // ─── 4. TONO DE FONDO + VOLUMEN GENERAL ───
+                    _sectionTitle(
+                      isEs ? 'Tono de Fondo & Calidez' : 'Background Tone & Warmth',
+                      Icons.waves_rounded,
+                      primary,
+                    ),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: const [
+                        (136.10, 'OM · 136 Hz'),
+                        (174.0, 'Calma · 174'),
+                        (194.18, 'Raíz · 194'),
+                        (221.23, 'Ajna · 221'),
+                        (432.0, 'Armonía · 432'),
+                        (528.0, 'Corazón · 528'),
+                      ].map((entry) {
+                        final selected = (_carrierHz - entry.$1).abs() < 0.8;
+                        return ChoiceChip(
+                          label: Text(
+                            entry.$2,
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                          selected: selected,
+                          selectedColor: primary.withValues(alpha: 0.36),
+                          backgroundColor: Colors.white10,
+                          labelStyle: TextStyle(
+                            color: selected ? Colors.white : Colors.white70,
+                          ),
+                          onSelected: (_) => update(() => _carrierHz = entry.$1),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 6),
                     _sliderRow(
-                      label: isEs ? 'Volumen Maestro' : 'Master Volume',
+                      label: isEs ? 'Tono de fondo' : 'Background tone',
+                      valueText: '${(_droneMix * 100).round()}%',
+                      value: _droneMix,
+                      min: 0.0,
+                      max: 1.0,
+                      color: primary,
+                      onChanged: (v) => update(() => _droneMix = v),
+                    ),
+                    _sliderRow(
+                      label: isEs ? 'Calidez envolvente' : 'Warmth',
+                      valueText: '${(_droneWarmth * 100).round()}%',
+                      value: _droneWarmth,
+                      min: 0.0,
+                      max: 1.0,
+                      color: primary,
+                      onChanged: (v) => update(() => _droneWarmth = v),
+                    ),
+                    _sliderRow(
+                      label: isEs ? 'Volumen general' : 'Master volume',
                       valueText: '${(_masterVolume * 100).round()}%',
                       value: _masterVolume,
                       min: 0.1,
                       max: 1.0,
                       color: Colors.white,
                       onChanged: (v) => update(() => _masterVolume = v),
+                    ),
+
+                    const SizedBox(height: 8),
+                    // Optional Fine Frequency Tuning for users who know Cámara Neom
+                    Theme(
+                      data: Theme.of(ctx).copyWith(
+                        dividerColor: Colors.transparent,
+                      ),
+                      child: ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        iconColor: glow,
+                        collapsedIconColor: Colors.white54,
+                        title: Text(
+                          isEs
+                              ? 'Ajuste preciso en Hz (opcional)'
+                              : 'Fine frequency tuning in Hz (optional)',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          '${_carrierHz.toStringAsFixed(1)} Hz${note != null ? ' · ${note.bilingualLabel}' : ''} · Δ ${_binauralBeatHz.toStringAsFixed(1)} Hz',
+                          style: TextStyle(
+                            color: glow.withValues(alpha: 0.8),
+                            fontSize: 11.5,
+                          ),
+                        ),
+                        children: [
+                          _sliderRow(
+                            label: isEs ? 'Portadora (Hz)' : 'Carrier (Hz)',
+                            valueText: '${_carrierHz.toStringAsFixed(1)} Hz',
+                            value: _carrierHz.clamp(60.0, 600.0),
+                            min: 60.0,
+                            max: 600.0,
+                            color: glow,
+                            onChanged: (v) => update(() => _carrierHz = v),
+                          ),
+                          _sliderRow(
+                            label: isEs ? 'Pulso binaural (Δ)' : 'Binaural beat (Δ)',
+                            valueText: '${_binauralBeatHz.toStringAsFixed(1)} Hz',
+                            value: _binauralBeatHz.clamp(0.0, 40.0),
+                            min: 0.0,
+                            max: 40.0,
+                            color: glow,
+                            onChanged: (v) => update(() => _binauralBeatHz = v),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 );
@@ -1064,37 +1220,21 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
     );
   }
 
-  Widget _mixerSectionHeader(String title, String trailing, Color color) {
+  Widget _sectionTitle(String title, IconData icon, Color color) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
-          Container(
-            width: 3,
-            height: 15,
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
+          Icon(icon, color: color, size: 17),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               title,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 13.5,
+                fontSize: 14,
                 fontWeight: FontWeight.w700,
               ),
-            ),
-          ),
-          Text(
-            trailing,
-            style: TextStyle(
-              color: color.withValues(alpha: 0.9),
-              fontSize: 11,
-              fontFamily: 'Courier',
-              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -1138,14 +1278,14 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
           ),
         ),
         SizedBox(
-          width: 56,
+          width: 54,
           child: Text(
             valueText,
             textAlign: TextAlign.right,
             style: const TextStyle(
               color: Colors.white70,
               fontSize: 11.5,
-              fontFamily: 'Courier',
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),

@@ -247,14 +247,16 @@ void main() {
           home: const NeomSoundscapeCatalogPage(),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 50));
 
       expect(find.text('Tercer Ojo · Ajna (OM)'), findsOneWidget);
       expect(find.text('Raíz · Muladhara (LAM)'), findsOneWidget);
       expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
 
-    testWidgets('NeomSoundscapePlayerPage renders mandala and opens live 4-layer mixer', (
+    testWidgets('NeomSoundscapePlayerPage renders mandala and opens friendly customizer', (
       tester,
     ) async {
       Sint.locale = const Locale('es');
@@ -278,11 +280,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
-      expect(find.text('Mezclador Híbrido en Tiempo Real'), findsOneWidget);
-      expect(find.text('1. Frecuencia de Fondo & Binaural'), findsOneWidget);
-      await tester.drag(find.byType(ListView).last, const Offset(0, -360));
+      expect(find.text('Adapta tu experiencia'), findsOneWidget);
+      expect(find.text('Voz Omming & Mantra'), findsOneWidget);
+      await tester.drag(find.byType(ListView).last, const Offset(0, -320));
       await tester.pump();
-      expect(find.text('2. Omming / Coro Vocal (Afinado en Vivo)'), findsOneWidget);
+      expect(find.text('Ambiente & Aire'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();

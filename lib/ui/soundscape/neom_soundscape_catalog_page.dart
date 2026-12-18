@@ -17,19 +17,21 @@ class NeomSoundscapeRoutes {
   static const String player = '/soundscape-player';
 }
 
-/// Reusable rich visual card for any [NeomSoundscapePreset] showing its custom
-/// live-drawn Mandala thumbnail, Hz/beat tuning, active layers (Omming + Gong /
-/// Flute / Bowl + Air), and Free/PRO badge.
+/// Reusable rich visual card for any [NeomSoundscapePreset] showing its gently
+/// animated Mandala thumbnail, warm sensory badges (Mantra + Instrument + Air),
+/// and vibrant aura styling.
 class NeomSoundscapePresetCard extends StatelessWidget {
   final NeomSoundscapePreset preset;
   final String locale;
   final VoidCallback? onTap;
+  final bool animateThumbnail;
 
   const NeomSoundscapePresetCard({
     super.key,
     required this.preset,
     required this.locale,
     this.onTap,
+    this.animateThumbnail = true,
   });
 
   @override
@@ -38,42 +40,54 @@ class NeomSoundscapePresetCard extends StatelessWidget {
     final glow = Color(preset.glowColorValue);
     final secondary = Color(preset.secondaryColorValue);
 
-    final layerTags = <String>[
-      '${preset.carrierHz.toStringAsFixed(0)} Hz · Δ ${preset.binauralBeatHz.toStringAsFixed(1)}',
-      if (preset.mantra != NeomMantraVoice.none) 'OM ${preset.mantra.label}',
+    final sensoryTags = <String>[
+      if (preset.mantra != NeomMantraVoice.none)
+        '${preset.mantra.glyph} ${preset.mantra.label}',
       if (preset.instrument != NeomInstrumentType.none)
-        preset.instrument.label(locale).split(' ').first,
+        preset.instrument.label(locale),
       if (preset.atmosphere != NeomAtmosphereType.none)
-        preset.atmosphere.label(locale).split(' ').first,
+        preset.atmosphere.label(locale),
     ];
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         onTap: onTap ??
             () => Sint.toNamed(NeomSoundscapeRoutes.player, arguments: preset),
         child: Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                primary.withValues(alpha: 0.24),
-                const Color(0xFF0D0F1B).withValues(alpha: 0.92),
+                primary.withValues(alpha: 0.34),
+                secondary.withValues(alpha: 0.14),
+                const Color(0xFF0A0C18).withValues(alpha: 0.94),
               ],
             ),
             border: Border.all(
-              color: glow.withValues(alpha: 0.36),
-              width: 1.1,
+              color: glow.withValues(alpha: 0.45),
+              width: 1.2,
             ),
+            boxShadow: [
+              BoxShadow(
+                color: primary.withValues(alpha: 0.18),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
           child: Row(
             children: [
-              NeomMandalaThumbnail(preset: preset, size: 64),
-              const SizedBox(width: 12),
+              NeomMandalaThumbnail(
+                preset: preset,
+                size: 72,
+                animate: animateThumbnail,
+              ),
+              const SizedBox(width: 13),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -87,8 +101,8 @@ class NeomSoundscapePresetCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
@@ -96,14 +110,14 @@ class NeomSoundscapePresetCard extends StatelessWidget {
                           const SizedBox(width: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
+                              horizontal: 7,
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.amber.withValues(alpha: 0.22),
-                              borderRadius: BorderRadius.circular(6),
+                              color: Colors.amber.withValues(alpha: 0.24),
+                              borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                color: Colors.amber.withValues(alpha: 0.55),
+                                color: Colors.amber.withValues(alpha: 0.65),
                               ),
                             ),
                             child: const Text(
@@ -119,39 +133,39 @@ class NeomSoundscapePresetCard extends StatelessWidget {
                         ],
                       ],
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 4),
                     Text(
                       preset.getDescription(locale),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: Colors.white60,
-                        fontSize: 11.5,
-                        height: 1.3,
+                        color: Colors.white70,
+                        fontSize: 12,
+                        height: 1.32,
                       ),
                     ),
-                    const SizedBox(height: 7),
+                    const SizedBox(height: 8),
                     Wrap(
-                      spacing: 5,
-                      runSpacing: 4,
-                      children: layerTags.map((tag) {
+                      spacing: 6,
+                      runSpacing: 5,
+                      children: sensoryTags.map((tag) {
                         return Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
+                            horizontal: 8,
+                            vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.36),
-                            borderRadius: BorderRadius.circular(8),
+                            color: Colors.black.withValues(alpha: 0.38),
+                            borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: secondary.withValues(alpha: 0.30),
+                              color: glow.withValues(alpha: 0.34),
                             ),
                           ),
                           child: Text(
                             tag,
                             style: TextStyle(
-                              color: glow.withValues(alpha: 0.92),
-                              fontSize: 10,
+                              color: glow.withValues(alpha: 0.95),
+                              fontSize: 10.5,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -161,11 +175,27 @@ class NeomSoundscapePresetCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 6),
-              Icon(
-                Icons.play_circle_fill_rounded,
-                color: glow,
-                size: 32,
+              const SizedBox(width: 8),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [glow, primary],
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: glow.withValues(alpha: 0.4),
+                      blurRadius: 10,
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.play_arrow_rounded,
+                  color: Colors.white,
+                  size: 24,
+                ),
               ),
             ],
           ),
@@ -175,8 +205,8 @@ class NeomSoundscapePresetCard extends StatelessWidget {
   }
 }
 
-/// Standalone browsable catalog page for Cyberneom's real-time hybrid
-/// audiovisual sessions (Omming + Binaural Drone + Gong / Bowl / Flute + Air).
+/// Standalone browsable catalog page for Cyberneom's vibrant sensory
+/// Mantras & Soundscapes sanctuary.
 class NeomSoundscapeCatalogPage extends StatefulWidget {
   const NeomSoundscapeCatalogPage({super.key});
 
@@ -201,7 +231,7 @@ class _NeomSoundscapeCatalogPageState extends State<NeomSoundscapeCatalogPage> {
     return Scaffold(
       backgroundColor: AppFlavour.getBackgroundColor(),
       appBar: SintAppBar(
-        title: isEs ? 'Mantras & Paisajes en Vivo' : 'Live Mantras & Soundscapes',
+        title: isEs ? 'Mantras & Paisajes Vivos' : 'Living Mantras & Soundscapes',
       ),
       body: WebContentWrapper(
         maxWidth: 960,
@@ -211,41 +241,54 @@ class _NeomSoundscapeCatalogPageState extends State<NeomSoundscapeCatalogPage> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
             children: [
-              // Info banner
+              // Warm evocative sanctuary hero banner
               Container(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(18),
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF1A1F4B), Color(0xFF101325)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xFF282068),
+                      Color(0xFF15183A),
+                      Color(0xFF0A0D20),
+                    ],
                   ),
                   border: Border.all(
-                    color: const Color(0xFF5CE1E6).withValues(alpha: 0.35),
+                    color: const Color(0xFF5CE1E6).withValues(alpha: 0.42),
                   ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      isEs
-                          ? 'Motor Híbrido en Tiempo Real · 100% Personalizable'
-                          : 'Real-Time Hybrid Engine · 100% Customizable',
-                      style: const TextStyle(
-                        color: Color(0xFF5CE1E6),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.4,
-                      ),
+                    Row(
+                      children: [
+                        const Text('ॐ', style: TextStyle(fontSize: 20, color: Color(0xFF5CE1E6))),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            isEs
+                                ? 'Sesiones vivas hechas a tu medida'
+                                : 'Living sessions shaped to your taste',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 6),
                     Text(
                       isEs
-                          ? 'Combina frecuencia binaural fija de fondo, coro vocal Omming afinado a tu tónica, aire/lluvia y gong, cuencos o flauta bansuri con visuales reactivos.'
-                          : 'Combines a steady binaural background drone, pitch-locked vocal Omming choir, atmospheric air/rain, and Gong, Singing Bowls, or Bansuri Flute with live reactive visuals.',
+                          ? 'Elige un mandala y sumérgete: cada sesión une canto Omming que respira contigo, gong, cuencos o flauta y paisajes vivos que puedes adaptar en cualquier momento.'
+                          : 'Choose a mandala and immerse yourself: each session blends breathing Omming vocals, gong, bowls or flute, and living cosmic visuals you can adapt anytime.',
                       style: const TextStyle(
                         color: Colors.white70,
                         fontSize: 12.5,
-                        height: 1.35,
+                        height: 1.38,
                       ),
                     ),
                   ],
@@ -261,9 +304,14 @@ class _NeomSoundscapeCatalogPageState extends State<NeomSoundscapeCatalogPage> {
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
-                        label: Text(isEs ? 'Todas (${NeomSoundscapeCatalog.all.length})' : 'All (${NeomSoundscapeCatalog.all.length})'),
+                        label: Text(
+                          isEs
+                              ? 'Todas (${NeomSoundscapeCatalog.all.length})'
+                              : 'All (${NeomSoundscapeCatalog.all.length})',
+                        ),
                         selected: _selectedCategory == null,
-                        selectedColor: const Color(0xFF5CE1E6).withValues(alpha: 0.24),
+                        selectedColor:
+                            const Color(0xFF5CE1E6).withValues(alpha: 0.24),
                         backgroundColor: Colors.white10,
                         labelStyle: TextStyle(
                           color: _selectedCategory == null
@@ -271,7 +319,8 @@ class _NeomSoundscapeCatalogPageState extends State<NeomSoundscapeCatalogPage> {
                               : Colors.white70,
                           fontSize: 12,
                         ),
-                        onSelected: (_) => setState(() => _selectedCategory = null),
+                        onSelected: (_) =>
+                            setState(() => _selectedCategory = null),
                       ),
                     ),
                     ...NeomSoundscapeCategory.values.map((cat) {
@@ -281,7 +330,8 @@ class _NeomSoundscapeCatalogPageState extends State<NeomSoundscapeCatalogPage> {
                         child: ChoiceChip(
                           label: Text(cat.label(locale)),
                           selected: selected,
-                          selectedColor: const Color(0xFF5CE1E6).withValues(alpha: 0.24),
+                          selectedColor:
+                              const Color(0xFF5CE1E6).withValues(alpha: 0.24),
                           backgroundColor: Colors.white10,
                           labelStyle: TextStyle(
                             color: selected
@@ -289,7 +339,8 @@ class _NeomSoundscapeCatalogPageState extends State<NeomSoundscapeCatalogPage> {
                                 : Colors.white70,
                             fontSize: 12,
                           ),
-                          onSelected: (_) => setState(() => _selectedCategory = cat),
+                          onSelected: (_) =>
+                              setState(() => _selectedCategory = cat),
                         ),
                       );
                     }),
@@ -298,7 +349,6 @@ class _NeomSoundscapeCatalogPageState extends State<NeomSoundscapeCatalogPage> {
               ),
               const SizedBox(height: 14),
 
-              // Responsive preset cards
               ...items.map((preset) {
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 12),
