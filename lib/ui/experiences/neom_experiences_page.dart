@@ -12,12 +12,15 @@ import 'package:neom_states/domain/models/frequency_state.dart';
 import 'package:sint/sint.dart';
 
 import '../../data/incienso_catalog.dart';
+import '../../data/neom_soundscape_catalog.dart';
 import '../../domain/models/incienso.dart';
+import '../../domain/models/neom_soundscape_preset.dart';
 import '../../utils/constants/generator_translation_constants.dart';
 import '../../utils/incienso_icons.dart';
 import '../incienso/incienso_detail_sheet.dart';
+import '../soundscape/neom_soundscape_catalog_page.dart';
 
-enum _ExperienceCategory { visuals, inciensos, states }
+enum _ExperienceCategory { visuals, soundscapes, inciensos, states }
 
 /// Grouped, filterable Experiences hub for Cyberneom.
 ///
@@ -36,6 +39,7 @@ class NeomExperiencesPage extends StatefulWidget {
 
 class _NeomExperiencesPageState extends State<NeomExperiencesPage> {
   _ExperienceCategory _selectedCategory = _ExperienceCategory.visuals;
+  NeomSoundscapeCategory? _selectedSoundscapeCategory;
   NeomNeuroState? _selectedInciensoState;
   bool _showProOnly = false;
 
@@ -70,6 +74,8 @@ class _NeomExperiencesPageState extends State<NeomExperiencesPage> {
                   ...switch (_selectedCategory) {
                     _ExperienceCategory.visuals =>
                       _buildVisualsView(isEs, columns),
+                    _ExperienceCategory.soundscapes =>
+                      _buildSoundscapesView(locale, isEs, columns),
                     _ExperienceCategory.inciensos =>
                       _buildInciensosView(context, locale, isEs, columns),
                     _ExperienceCategory.states =>
@@ -112,6 +118,13 @@ class _NeomExperiencesPageState extends State<NeomExperiencesPage> {
           label: isEs ? 'Visuales' : 'Visuals',
           count: visualCount,
           color: AppColor.bondiBlue,
+        ),
+        _categoryTab(
+          category: _ExperienceCategory.soundscapes,
+          icon: Icons.self_improvement_rounded,
+          label: isEs ? 'Mantras' : 'Mantras',
+          count: NeomSoundscapeCatalog.all.length,
+          color: const Color(0xFF5CE1E6),
         ),
         _categoryTab(
           category: _ExperienceCategory.inciensos,
@@ -355,7 +368,92 @@ class _NeomExperiencesPageState extends State<NeomExperiencesPage> {
   }
 
   // ═══════════════════════════════════════════
-  // TAB 2: INCIENSOS (FILTERABLE BY GOAL)
+  // TAB 2: HYBRID MANTRAS & SOUNDSCAPES
+  // ═══════════════════════════════════════════
+
+  List<Widget> _buildSoundscapesView(
+    String locale,
+    bool isEs,
+    int columns,
+  ) {
+    final presets = _selectedSoundscapeCategory == null
+        ? NeomSoundscapeCatalog.all
+        : NeomSoundscapeCatalog.all
+            .where((p) => p.category == _selectedSoundscapeCategory)
+            .toList();
+
+    final cards = presets
+        .map(
+          (preset) => NeomSoundscapePresetCard(
+            preset: preset,
+            locale: locale,
+          ),
+        )
+        .toList();
+
+    return [
+      _groupHeader(
+        icon: Icons.graphic_eq_rounded,
+        title: isEs
+            ? 'Sesiones Híbridas en Tiempo Real'
+            : 'Real-Time Hybrid Soundscapes',
+        subtitle: isEs
+            ? 'Frecuencia binaural de fondo + Omming afinado + Aire + Gong, Cuenco o Flauta'
+            : 'Steady binaural carrier + Pitch-locked Omming + Air + Gong, Bowl or Flute',
+        color: const Color(0xFF5CE1E6),
+      ),
+      const SizedBox(height: 10),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(isEs ? 'Todas' : 'All'),
+                selected: _selectedSoundscapeCategory == null,
+                selectedColor: const Color(0xFF5CE1E6).withAlpha(55),
+                backgroundColor: Colors.white.withAlpha(10),
+                labelStyle: TextStyle(
+                  color: _selectedSoundscapeCategory == null
+                      ? const Color(0xFF5CE1E6)
+                      : Colors.white70,
+                  fontSize: 11.5,
+                ),
+                onSelected: (_) =>
+                    setState(() => _selectedSoundscapeCategory = null),
+              ),
+            ),
+            ...NeomSoundscapeCategory.values.map((cat) {
+              final selected = _selectedSoundscapeCategory == cat;
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(cat.label(locale)),
+                  selected: selected,
+                  selectedColor: const Color(0xFF5CE1E6).withAlpha(55),
+                  backgroundColor: Colors.white.withAlpha(10),
+                  labelStyle: TextStyle(
+                    color: selected
+                        ? const Color(0xFF5CE1E6)
+                        : Colors.white70,
+                    fontSize: 11.5,
+                  ),
+                  onSelected: (_) =>
+                      setState(() => _selectedSoundscapeCategory = cat),
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      ..._responsiveRows(cards, columns),
+    ];
+  }
+
+  // ═══════════════════════════════════════════
+  // TAB 3: INCIENSOS (FILTERABLE BY GOAL)
   // ═══════════════════════════════════════════
 
   List<Widget> _buildInciensosView(

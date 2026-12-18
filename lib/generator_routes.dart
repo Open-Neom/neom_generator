@@ -10,6 +10,10 @@ import 'ui/incienso/incienso_explore_page.dart' deferred as incienso_explore;
 import 'ui/neom_generator_route.dart' deferred as generator;
 import 'ui/oscilloscope/neom_oscilloscope_fullscreen_page.dart'
     deferred as oscilloscope;
+import 'ui/soundscape/neom_soundscape_catalog_page.dart'
+    deferred as soundscape_catalog;
+import 'ui/soundscape/neom_soundscape_player_page.dart'
+    deferred as soundscape_player;
 
 class GeneratorRoutes {
   static final List<SintPage<dynamic>> routes = [
@@ -67,6 +71,22 @@ class GeneratorRoutes {
       page: () => DeferredLoader(
         oscilloscope.loadLibrary,
         () => oscilloscope.NeomOscilloscopeFullscreenPage(),
+      ),
+      transition: Transition.fadeIn,
+    ),
+    SintPage(
+      name: '/soundscape-catalog',
+      page: () => DeferredLoader(
+        soundscape_catalog.loadLibrary,
+        () => soundscape_catalog.NeomSoundscapeCatalogPage(),
+      ),
+      transition: Transition.rightToLeft,
+    ),
+    SintPage(
+      name: '/soundscape-player',
+      page: () => DeferredLoader(
+        soundscape_player.loadLibrary,
+        () => soundscape_player.NeomSoundscapePlayerPage(),
       ),
       transition: Transition.fadeIn,
     ),

@@ -15,6 +15,7 @@ import 'neom_isochronic_engine.dart';
 import 'neom_modulator_engine.dart';
 import 'neom_neuro_state_engine.dart';
 import 'neom_session_envelope.dart';
+import 'neom_soundscape_engine.dart';
 
 class NeomSineEngine {
   // ── Singleton ──
@@ -366,6 +367,7 @@ class NeomSineEngine {
 
   final NeomModulatorEngine modulator = NeomModulatorEngine();
   final NeomIsochronicEngine isochronic = NeomIsochronicEngine();
+  final NeomSoundscapeEngine soundscape = NeomSoundscapeEngine();
 
   /// Exposed for unit testing only. Do not call directly in production.
   @visibleForTesting
@@ -506,8 +508,23 @@ class NeomSineEngine {
             sin(_phaseR + phaseOffset) * scaledAmp * channelGain;
 
         // Mix: L gets its own freq + sub, R gets its own freq + sub
-        final double mixedL = lSample + subSample;
-        final double mixedR = rSample + subSample;
+        double mixedL = lSample + subSample;
+        double mixedR = rSample + subSample;
+        if (soundscape.enabled) {
+          final double carrierHz = frequencyL > 0
+              ? frequencyL
+              : (frequencySub > 0 ? frequencySub : safeFreq);
+          final (double scL, double scR) = soundscape.renderSample(
+            carrierHz: carrierHz,
+            sampleRate: NeomGeneratorConstants.sampleRate.toDouble(),
+          );
+          final double droneScale = soundscape.droneMix.clamp(0.0, 1.0);
+          final double scGain = safeVolume * envelopeGain;
+          final double normL = (mixedL / 32767.0) * droneScale + scL * scGain;
+          final double normR = (mixedR / 32767.0) * droneScale + scR * scGain;
+          mixedL = NeomSoundscapeEngine.softClip(normL) * 32767.0;
+          mixedR = NeomSoundscapeEngine.softClip(normR) * 32767.0;
+        }
         final int outL = mixedL.isFinite ? mixedL.toInt() : 0;
         final int outR = mixedR.isFinite ? mixedR.toInt() : 0;
 
@@ -521,7 +538,9 @@ class NeomSineEngine {
         // pulses at |fR - fL| — while sin((a+b)/2) is flat, so the binaural
         // beat, the whole point of the session, was invisible. Averaging the
         // phases also dropped amplitude: every volume looked identical.
-        final double rawVisual = ((lSample + rSample) * 0.5 + subSample) / 32767.0;
+        final double rawVisual = soundscape.enabled
+            ? (mixedL + mixedR) * 0.5 / 32767.0
+            : ((lSample + rSample) * 0.5 + subSample) / 32767.0;
         final double visualSample =
             rawVisual.isFinite ? rawVisual.clamp(-1.0, 1.0) : 0.0;
         final double visualLeft =
@@ -599,8 +618,20 @@ class NeomSineEngine {
         final double ampR = scaledAmp * panR * distanceAttenuation;
 
         // 3️⃣ GENERACIÓN DE LA ONDA
-        final double rawSampleL = sin(_phaseL + phaseOffset) * ampL;
-        final double rawSampleR = sin(_phaseR + phaseOffset) * ampR;
+        double rawSampleL = sin(_phaseL + phaseOffset) * ampL;
+        double rawSampleR = sin(_phaseR + phaseOffset) * ampR;
+        if (soundscape.enabled) {
+          final (double scL, double scR) = soundscape.renderSample(
+            carrierHz: safeFreq,
+            sampleRate: NeomGeneratorConstants.sampleRate.toDouble(),
+          );
+          final double droneScale = soundscape.droneMix.clamp(0.0, 1.0);
+          final double scGain = safeVolume * envelopeGain;
+          final double normL = (rawSampleL / 32767.0) * droneScale + scL * scGain;
+          final double normR = (rawSampleR / 32767.0) * droneScale + scR * scGain;
+          rawSampleL = NeomSoundscapeEngine.softClip(normL) * 32767.0;
+          rawSampleR = NeomSoundscapeEngine.softClip(normR) * 32767.0;
+        }
         final int sampleL = rawSampleL.isFinite ? rawSampleL.toInt() : 0;
         final int sampleR = rawSampleR.isFinite ? rawSampleR.toInt() : 0;
 
