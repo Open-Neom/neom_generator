@@ -7,6 +7,9 @@ import 'package:sint/sint.dart';
 
 import '../../data/neom_soundscape_catalog.dart';
 import '../../domain/models/neom_soundscape_preset.dart';
+import '../../engine/audio/neom_audio_file_saver.dart';
+import '../../engine/audio/neom_loop_recorder.dart';
+import '../../engine/audio/neom_soundscape_exporter.dart';
 import '../../engine/neom_sine_engine.dart';
 import '../../engine/neom_soundscape_engine.dart';
 import '../../utils/musical_note_helper.dart';
@@ -72,6 +75,14 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
   int _elapsedSeconds = 0;
   Timer? _clockTimer;
 
+  // Voice / Instrument Looper state
+  final NeomLoopRecorder _loopRecorder = NeomLoopRecorder();
+  bool _muteOutputWhileRecording = false;
+  bool _wasPlayingBeforeRecord = false;
+  int _loopCounter = 0;
+  String? _looperError;
+  VoidCallback? _refreshLooperSheet;
+
   @override
   void initState() {
     super.initState();
@@ -100,6 +111,14 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
         unawaited(_stopPlayback());
       }
     });
+
+    _loopRecorder.onUpdate = () {
+      _refreshLooperSheet?.call();
+      if (mounted) setState(() {});
+    };
+    _loopRecorder.onMaxDurationReached = () {
+      unawaited(_finishLoopRecording());
+    };
 
     if (widget.autoStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -274,11 +293,73 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
   void dispose() {
     _ticker.dispose();
     _clockTimer?.cancel();
+    _refreshLooperSheet = null;
+    unawaited(_loopRecorder.dispose());
     if (!_handOffToChamber) {
       unawaited(_engine.stop());
       _engine.soundscape.enabled = false;
     }
     super.dispose();
+  }
+
+  Future<void> _startLoopRecording() async {
+    _looperError = null;
+    _wasPlayingBeforeRecord = _engine.isPlaying;
+    if (_muteOutputWhileRecording && _engine.isPlaying) {
+      await _stopPlayback();
+    }
+    try {
+      await _loopRecorder.start();
+    } catch (e) {
+      _looperError = e.toString().replaceFirst('Bad state: ', '');
+      if (_muteOutputWhileRecording && _wasPlayingBeforeRecord) {
+        unawaited(_startPlayback());
+      }
+    }
+    _refreshLooperSheet?.call();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _finishLoopRecording() async {
+    if (!_loopRecorder.isRecording) return;
+    final sample = await _loopRecorder.stopAndBuildSample();
+    if (sample != null) {
+      _loopCounter++;
+      final locale = Sint.locale?.languageCode ?? 'es';
+      final name = locale == 'es' ? 'Voz $_loopCounter' : 'Voice $_loopCounter';
+      _engine.soundscape.addLoopTrack(name: name, sample: sample);
+      _looperError = null;
+    } else {
+      final locale = Sint.locale?.languageCode ?? 'es';
+      _looperError = locale == 'es'
+          ? 'Grabación muy corta — mantén al menos 1 segundo.'
+          : 'Recording too short — hold for at least 1 second.';
+    }
+    if (_wasPlayingBeforeRecord || !_engine.isPlaying) {
+      unawaited(_startPlayback());
+    }
+    _refreshLooperSheet?.call();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _importWavLoop() async {
+    _looperError = null;
+    try {
+      final picked = await NeomLoopRecorder.pickWavSample();
+      if (picked != null) {
+        _engine.soundscape.addLoopTrack(
+          name: picked.name,
+          sample: picked.sample,
+        );
+        if (!_engine.isPlaying) {
+          unawaited(_startPlayback());
+        }
+      }
+    } catch (e) {
+      _looperError = e.toString().replaceFirst('FormatException: ', '');
+    }
+    _refreshLooperSheet?.call();
+    if (mounted) setState(() {});
   }
 
   String _formatElapsed() {
@@ -329,6 +410,11 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
     final instActive =
         _instrument != NeomInstrumentType.none && _instrumentMix > 0.02;
 
+    final activeLoopCount = _engine.soundscape.loopTracks.length;
+    final reactiveBreath = snap.ommingLevel > snap.loopLevel
+        ? snap.ommingLevel
+        : snap.loopLevel;
+
     return Scaffold(
       backgroundColor: const Color(0xFF03040A),
       body: Stack(
@@ -347,7 +433,7 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                 petalCount: _preset.petalCount,
                 style: _preset.visualStyle,
                 centerGlyph: activeGlyph,
-                ommingLevel: _isPlaying ? snap.ommingLevel : 0.35,
+                ommingLevel: _isPlaying ? reactiveBreath : 0.35,
                 instrumentPulse: _isPlaying ? snap.instrumentPulse : 0.0,
                 beatPhase: audioSnap.beatPhase,
               ),
@@ -411,6 +497,15 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                           ),
                           const SizedBox(width: 8),
                           _timerChip(glow),
+                          const SizedBox(width: 6),
+                          _glassIconBtn(
+                            key: const ValueKey('soundscape-export-button'),
+                            icon: Icons.download_rounded,
+                            tooltip: isEs
+                                ? 'Exportar y descargar pista (hasta 60 min)'
+                                : 'Export & download track (up to 60 min)',
+                            onTap: () => _openExportSheet(context, locale, isEs),
+                          ),
                         ],
                       ),
                     ),
@@ -454,6 +549,23 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                             color: secondary,
                             onTap: _toggleQuickInstrument,
                           ),
+                          if (activeLoopCount > 0 || _loopRecorder.isRecording)
+                            _interactiveLayerPill(
+                              icon: Icons.mic_rounded,
+                              label: _loopRecorder.isRecording
+                                  ? (isEs ? 'Grabando...' : 'Recording...')
+                                  : (isEs
+                                        ? 'Looper ($activeLoopCount)'
+                                        : 'Looper ($activeLoopCount)'),
+                              active: true,
+                              pulsing: _loopRecorder.isRecording ||
+                                  snap.loopLevel > 0.08,
+                              color: _loopRecorder.isRecording
+                                  ? Colors.redAccent
+                                  : Colors.pinkAccent,
+                              onTap: () =>
+                                  _openLooperSheet(context, locale, isEs),
+                            ),
                         ],
                       ),
                     ),
@@ -570,15 +682,15 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          // One-tap Instrument Resonance Strike
-                          _actionPill(
+                          // Compact one-tap Gong / Bowl / Flute strike icon
+                          _glassIconBtn(
                             icon: Icons.notifications_active_rounded,
-                            label: _instrument == NeomInstrumentType.none
+                            tooltip: _instrument == NeomInstrumentType.none
                                 ? (isEs ? 'Sonar Gong' : 'Ring Gong')
                                 : (isEs
-                                      ? 'Sonar ${_instrument.label(locale).split(' ').first}'
-                                      : 'Play ${_instrument.label(locale).split(' ').first}'),
-                            color: secondary,
+                                      ? 'Sonar ${_instrument.label(locale)}'
+                                      : 'Play ${_instrument.label(locale)}'),
+                            iconColor: secondary,
                             onTap: () {
                               final target = _instrument == NeomInstrumentType.none
                                   ? NeomInstrumentType.tibetanGong
@@ -589,7 +701,24 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                               _engine.soundscape.triggerInstrument(target);
                             },
                           ),
-                          const SizedBox(width: 14),
+                          const SizedBox(width: 8),
+
+                          // Voice / Sound Looper Studio Pill
+                          _actionPill(
+                            key: const ValueKey('soundscape-looper-button'),
+                            icon: _loopRecorder.isRecording
+                                ? Icons.fiber_manual_record_rounded
+                                : Icons.mic_rounded,
+                            label: activeLoopCount > 0
+                                ? 'Looper ($activeLoopCount)'
+                                : 'Looper',
+                            color: _loopRecorder.isRecording
+                                ? Colors.redAccent
+                                : Colors.pinkAccent,
+                            onTap: () =>
+                                _openLooperSheet(context, locale, isEs),
+                          ),
+                          const SizedBox(width: 12),
 
                           // Central Luminous Play / Pause Orb
                           GestureDetector(
@@ -634,7 +763,7 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                               ),
                             ),
                           ),
-                          const SizedBox(width: 14),
+                          const SizedBox(width: 12),
 
                           // Friendly "Adaptar" Customizer Button
                           _actionPill(
@@ -685,16 +814,19 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
   }
 
   Widget _glassIconBtn({
+    Key? key,
     required IconData icon,
     required String tooltip,
     required VoidCallback onTap,
+    Color iconColor = Colors.white,
   }) {
     return Material(
-      color: Colors.black.withValues(alpha: 0.42),
+      key: key,
+      color: Colors.black.withValues(alpha: 0.44),
       shape: const CircleBorder(),
       child: IconButton(
         tooltip: tooltip,
-        icon: Icon(icon, color: Colors.white, size: 22),
+        icon: Icon(icon, color: iconColor, size: 22),
         onPressed: onTap,
       ),
     );
@@ -1291,5 +1423,800 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
         ),
       ],
     );
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  //  VOICE & INSTRUMENT LOOPER STUDIO SHEET
+  // ═══════════════════════════════════════════════════════════
+
+  void _openLooperSheet(BuildContext context, String locale, bool isEs) {
+    final glow = Color(_preset.glowColorValue);
+    final secondary = Color(_preset.secondaryColorValue);
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xF60B0D1A),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            _refreshLooperSheet = () {
+              if (ctx.mounted) setSheetState(() {});
+            };
+
+            final isRec = _loopRecorder.isRecording;
+            final tracks = _engine.soundscape.loopTracks;
+            final waveform = _loopRecorder.waveform;
+            final recSec = _loopRecorder.recordedSeconds;
+
+            return DraggableScrollableSheet(
+              initialChildSize: 0.72,
+              minChildSize: 0.48,
+              maxChildSize: 0.90,
+              expand: false,
+              builder: (_, scrollController) {
+                return ListView(
+                  controller: scrollController,
+                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 42,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.white24,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.mic_rounded,
+                          color: isRec ? Colors.redAccent : Colors.pinkAccent,
+                          size: 22,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            isEs
+                                ? 'Looper de Voces & Sonidos'
+                                : 'Voice & Sound Looper',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '${tracks.length}/${NeomSoundscapeEngine.maxLoopTracks}',
+                          style: TextStyle(
+                            color: glow,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      isEs
+                          ? 'Graba tu propia voz (OM, mantras, afirmaciones) o un instrumento real: se fundirá sin cortes en tu pista viva y se incluirá al exportar.'
+                          : 'Record your own voice (OM, mantras, affirmations) or acoustic instrument: it crossfades seamlessly into the live track and exports with it.',
+                      style: const TextStyle(
+                        color: Colors.white60,
+                        fontSize: 12.5,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Recording Deck Card
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        color: (isRec ? Colors.redAccent : Colors.pinkAccent)
+                            .withValues(alpha: 0.12),
+                        border: Border.all(
+                          color: (isRec ? Colors.redAccent : Colors.pinkAccent)
+                              .withValues(alpha: isRec ? 0.85 : 0.35),
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          if (isRec) ...[
+                            SizedBox(
+                              height: 36,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: List.generate(24, (idx) {
+                                  final v = idx < waveform.length
+                                      ? waveform[waveform.length - 1 - idx]
+                                      : 0.08;
+                                  return Container(
+                                    width: 4,
+                                    height: (6 + v * 28).clamp(6.0, 34.0),
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.redAccent,
+                                      borderRadius: BorderRadius.circular(2),
+                                    ),
+                                  );
+                                }),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              '${recSec.toStringAsFixed(1)} s / ${NeomLoopRecorder.maxLoopSeconds.toInt()} s',
+                              style: const TextStyle(
+                                color: Colors.redAccent,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                          Row(
+                            children: [
+                              Expanded(
+                                flex: 2,
+                                child: FilledButton.icon(
+                                  key: const ValueKey('looper-record-btn'),
+                                  onPressed: isRec
+                                      ? () => unawaited(_finishLoopRecording())
+                                      : () => unawaited(_startLoopRecording()),
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: isRec
+                                        ? Colors.redAccent
+                                        : Colors.pinkAccent,
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 12,
+                                    ),
+                                  ),
+                                  icon: Icon(
+                                    isRec
+                                        ? Icons.stop_rounded
+                                        : Icons.fiber_manual_record_rounded,
+                                    size: 20,
+                                  ),
+                                  label: Text(
+                                    isRec
+                                        ? (isEs
+                                              ? 'Detener y crear loop'
+                                              : 'Stop & loop')
+                                        : (isEs
+                                              ? 'Grabar voz / sonido'
+                                              : 'Record voice / sound'),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: isRec
+                                      ? null
+                                      : () => unawaited(_importWavLoop()),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: glow,
+                                    side: BorderSide(
+                                      color: glow.withValues(alpha: 0.45),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 12,
+                                    ),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.audio_file_outlined,
+                                    size: 18,
+                                  ),
+                                  label: const Text('.WAV'),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  isEs
+                                      ? 'Silenciar fondo al grabar (sin audífonos)'
+                                      : 'Mute background while recording (no headphones)',
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                              ),
+                              Switch.adaptive(
+                                activeThumbColor: glow,
+                                value: _muteOutputWhileRecording,
+                                onChanged: (v) {
+                                  setState(() => _muteOutputWhileRecording = v);
+                                  setSheetState(() {});
+                                },
+                              ),
+                            ],
+                          ),
+                          if (_looperError != null) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              _looperError!,
+                              style: const TextStyle(
+                                color: Colors.amberAccent,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+
+                    if (tracks.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      _sliderRow(
+                        label: isEs ? 'Volumen Looper' : 'Looper master',
+                        valueText:
+                            '${(_engine.soundscape.loopMix * 100).round()}%',
+                        value: _engine.soundscape.loopMix,
+                        min: 0.0,
+                        max: 1.0,
+                        color: Colors.pinkAccent,
+                        onChanged: (v) {
+                          setState(() => _engine.soundscape.loopMix = v);
+                          setSheetState(() {});
+                        },
+                      ),
+                      const SizedBox(height: 10),
+                      ...tracks.map((track) {
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.06),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: track.muted
+                                  ? Colors.white12
+                                  : Colors.pinkAccent.withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    track.muted
+                                        ? Icons.volume_off_rounded
+                                        : Icons.graphic_eq_rounded,
+                                    color: track.muted
+                                        ? Colors.white38
+                                        : Colors.pinkAccent,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      '${track.name} · ${track.durationSeconds.toStringAsFixed(1)}s',
+                                      style: TextStyle(
+                                        color: track.muted
+                                            ? Colors.white54
+                                            : Colors.white,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: track.muted
+                                        ? (isEs ? 'Activar' : 'Unmute')
+                                        : (isEs ? 'Silenciar' : 'Mute'),
+                                    icon: Icon(
+                                      track.muted
+                                          ? Icons.play_arrow_rounded
+                                          : Icons.pause_rounded,
+                                      color: glow,
+                                      size: 20,
+                                    ),
+                                    onPressed: () {
+                                      setState(() => track.muted = !track.muted);
+                                      setSheetState(() {});
+                                    },
+                                  ),
+                                  IconButton(
+                                    tooltip: isEs ? 'Eliminar' : 'Delete',
+                                    icon: const Icon(
+                                      Icons.delete_outline_rounded,
+                                      color: Colors.white54,
+                                      size: 20,
+                                    ),
+                                    onPressed: () {
+                                      setState(() {
+                                        _engine.soundscape
+                                            .removeLoopTrack(track.id);
+                                      });
+                                      setSheetState(() {});
+                                    },
+                                  ),
+                                ],
+                              ),
+                              _sliderRow(
+                                label: isEs ? 'Nivel' : 'Volume',
+                                valueText: '${(track.volume * 100).round()}%',
+                                value: track.volume,
+                                min: 0.0,
+                                max: 1.0,
+                                color: Colors.pinkAccent,
+                                onChanged: (v) {
+                                  setState(() => track.volume = v);
+                                  setSheetState(() {});
+                                },
+                              ),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                children: [
+                                  for (final (spd, lbl) in [
+                                    (0.75, isEs ? '0.75× Profundo' : '0.75× Deep'),
+                                    (1.0, isEs ? '1.0× Natural' : '1.0× Natural'),
+                                    (1.25, isEs ? '1.25× Etéreo' : '1.25× Airy'),
+                                  ])
+                                    ChoiceChip(
+                                      label: Text(
+                                        lbl,
+                                        style: const TextStyle(fontSize: 11),
+                                      ),
+                                      selected: (track.speed - spd).abs() < 0.05,
+                                      selectedColor:
+                                          glow.withValues(alpha: 0.28),
+                                      backgroundColor: Colors.white10,
+                                      labelStyle: const TextStyle(
+                                        color: Colors.white,
+                                      ),
+                                      onSelected: (_) {
+                                        setState(() => track.speed = spd);
+                                        setSheetState(() {});
+                                      },
+                                    ),
+                                  FilterChip(
+                                    label: Text(
+                                      isEs ? 'Eco templo' : 'Temple echo',
+                                      style: const TextStyle(fontSize: 11),
+                                    ),
+                                    selected: track.reverbSend,
+                                    selectedColor:
+                                        secondary.withValues(alpha: 0.28),
+                                    backgroundColor: Colors.white10,
+                                    labelStyle: const TextStyle(
+                                      color: Colors.white,
+                                    ),
+                                    onSelected: (v) {
+                                      setState(() => track.reverbSend = v);
+                                      setSheetState(() {});
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ] else ...[
+                      const SizedBox(height: 18),
+                      Center(
+                        child: Text(
+                          isEs
+                              ? 'Aún no hay capas grabadas. Toca "Grabar voz / sonido" y canta un OM o frase suave.'
+                              : 'No loops recorded yet. Tap "Record voice / sound" to hum an OM or gentle phrase.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white38,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            );
+          },
+        );
+      },
+    ).whenComplete(() {
+      _refreshLooperSheet = null;
+    });
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  //  OFFLINE TRACK EXPORT & DOWNLOAD SHEET (1 – 60 MINUTES)
+  // ═══════════════════════════════════════════════════════════
+
+  void _openExportSheet(BuildContext context, String locale, bool isEs) {
+    final glow = Color(_preset.glowColorValue);
+    final primary = Color(_preset.primaryColorValue);
+    final secondary = Color(_preset.secondaryColorValue);
+
+    int durationMinutes = 10;
+    NeomExportQuality quality = NeomExportQuality.standard;
+    bool exporting = false;
+    double progress = 0.0;
+    NeomExportCancelToken? cancelToken;
+    NeomAudioExportResult? completed;
+    String? exportError;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xF60B0D1A),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final estMb = quality.estimateMegabytes(durationMinutes);
+            final loopCount = _engine.soundscape.loopTracks
+                .where((t) => !t.muted)
+                .length;
+
+            Future<void> runExport() async {
+              final token = NeomExportCancelToken();
+              setSheetState(() {
+                exporting = true;
+                progress = 0.0;
+                cancelToken = token;
+                completed = null;
+                exportError = null;
+              });
+              try {
+                // Ensure bundled WAV assets are loaded before rendering
+                await _engine.soundscape.ensureDefaultAssetsLoaded();
+                final config = NeomSoundscapeExportConfig(
+                  title: _preset.getName(locale),
+                  durationMinutes: durationMinutes,
+                  quality: quality,
+                  carrierHz: _carrierHz,
+                  binauralBeatHz: _binauralBeatHz,
+                  masterVolume: _masterVolume,
+                );
+                final result = await NeomSoundscapeExporter.exportWav(
+                  sourceSoundscape: _engine.soundscape,
+                  config: config,
+                  cancelToken: token,
+                  onProgress: (p) {
+                    if (ctx.mounted) {
+                      setSheetState(() => progress = p);
+                    }
+                  },
+                );
+                if (ctx.mounted) {
+                  setSheetState(() {
+                    exporting = false;
+                    completed = result;
+                  });
+                }
+              } catch (e) {
+                if (ctx.mounted) {
+                  setSheetState(() {
+                    exporting = false;
+                    exportError = e.toString();
+                  });
+                }
+              }
+            }
+
+            return DraggableScrollableSheet(
+              initialChildSize: 0.72,
+              minChildSize: 0.48,
+              maxChildSize: 0.90,
+              expand: false,
+              builder: (_, scrollController) {
+                return ListView(
+                  controller: scrollController,
+                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 42,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.white24,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Icon(Icons.download_rounded, color: glow, size: 22),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            isEs
+                                ? 'Exportar y Descargar Pista'
+                                : 'Export & Download Track',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      isEs
+                          ? 'Genera tu propia pista de audio en estéreo (1 a 60 min) con la mezcla actual, incluyendo tus voces del Looper, con entrada y salida suaves.'
+                          : 'Generate your custom stereo audio track (1 to 60 min) with the current live mix and voice loops, mastered with smooth fade-in and fade-out.',
+                      style: const TextStyle(
+                        color: Colors.white60,
+                        fontSize: 12.5,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Current mix summary card
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        color: primary.withValues(alpha: 0.18),
+                        border: Border.all(color: glow.withValues(alpha: 0.32)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _preset.getName(locale),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '${_poeticSubtitle(locale)}${loopCount > 0 ? (isEs ? ' · $loopCount loop(s) de voz' : ' · $loopCount voice loop(s)') : ''}',
+                            style: TextStyle(
+                              color: glow.withValues(alpha: 0.92),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Duration chips & 1..60 min slider
+                    _sectionTitle(
+                      isEs
+                          ? 'Duración deseada (máximo 60 min)'
+                          : 'Track duration (up to 60 min)',
+                      Icons.timelapse_rounded,
+                      glow,
+                    ),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: const [5, 10, 15, 30, 45, 60].map((m) {
+                        final selected = durationMinutes == m;
+                        return ChoiceChip(
+                          label: Text('$m min', style: const TextStyle(fontSize: 12)),
+                          selected: selected,
+                          selectedColor: glow.withValues(alpha: 0.30),
+                          backgroundColor: Colors.white10,
+                          labelStyle: TextStyle(
+                            color: selected ? Colors.white : Colors.white70,
+                          ),
+                          onSelected: exporting
+                              ? null
+                              : (_) => setSheetState(() => durationMinutes = m),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 6),
+                    _sliderRow(
+                      label: isEs ? 'Minutos exactos' : 'Exact minutes',
+                      valueText: '$durationMinutes min',
+                      value: durationMinutes.toDouble(),
+                      min: NeomSoundscapeExportConfig.minMinutes.toDouble(),
+                      max: NeomSoundscapeExportConfig.maxMinutes.toDouble(),
+                      color: glow,
+                      onChanged: exporting
+                          ? (_) {}
+                          : (v) => setSheetState(
+                              () => durationMinutes = v.round().clamp(1, 60),
+                            ),
+                    ),
+                    const SizedBox(height: 10),
+
+                    // Quality selector
+                    _sectionTitle(
+                      isEs ? 'Calidad de audio (.WAV estéreo)' : 'Audio quality (.WAV stereo)',
+                      Icons.high_quality_rounded,
+                      secondary,
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        ChoiceChip(
+                          label: Text(
+                            isEs
+                                ? 'Estándar 22 kHz (Recomendado · Ligero)'
+                                : 'Standard 22 kHz (Recommended · Fast)',
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                          selected: quality == NeomExportQuality.standard,
+                          selectedColor: secondary.withValues(alpha: 0.28),
+                          backgroundColor: Colors.white10,
+                          labelStyle: const TextStyle(color: Colors.white),
+                          onSelected: exporting
+                              ? null
+                              : (_) => setSheetState(
+                                  () => quality = NeomExportQuality.standard,
+                                ),
+                        ),
+                        ChoiceChip(
+                          label: Text(
+                            isEs ? 'Estudio 44.1 kHz (CD)' : 'Studio 44.1 kHz (CD)',
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                          selected: quality == NeomExportQuality.studio,
+                          selectedColor: secondary.withValues(alpha: 0.28),
+                          backgroundColor: Colors.white10,
+                          labelStyle: const TextStyle(color: Colors.white),
+                          onSelected: exporting
+                              ? null
+                              : (_) => setSheetState(
+                                  () => quality = NeomExportQuality.studio,
+                                ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      isEs
+                          ? 'Tamaño estimado: ~${estMb.toStringAsFixed(1)} MB · Estéreo 16-bit · Fade-in 3s / Fade-out 5s'
+                          : 'Estimated size: ~${estMb.toStringAsFixed(1)} MB · Stereo 16-bit · 3s fade-in / 5s fade-out',
+                      style: const TextStyle(
+                        color: Colors.white54,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+
+                    if (exporting) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 8,
+                          backgroundColor: Colors.white12,
+                          color: glow,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              isEs
+                                  ? 'Generando pista... ${(progress * 100).round()}%'
+                                  : 'Rendering track... ${(progress * 100).round()}%',
+                              style: TextStyle(
+                                color: glow,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => cancelToken?.cancel(),
+                            child: Text(
+                              isEs ? 'Cancelar' : 'Cancel',
+                              style: const TextStyle(color: Colors.redAccent),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ] else ...[
+                      FilledButton.icon(
+                        key: const ValueKey('soundscape-start-export-btn'),
+                        onPressed: () => unawaited(runExport()),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: glow,
+                          foregroundColor: Colors.black,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        icon: const Icon(Icons.download_for_offline_rounded),
+                        label: Text(
+                          isEs
+                              ? 'Generar y Descargar ($durationMinutes min · .wav)'
+                              : 'Generate & Download ($durationMinutes min · .wav)',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+
+                    if (completed != null) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          color: Colors.greenAccent.withValues(alpha: 0.14),
+                          border: Border.all(
+                            color: Colors.greenAccent.withValues(alpha: 0.55),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              color: Colors.greenAccent,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                completed!.downloadedInBrowser
+                                    ? (isEs
+                                          ? '¡Pista descargada! (${completed!.fileName} · ${(completed!.totalBytes / (1024 * 1024)).toStringAsFixed(1)} MB)'
+                                          : 'Track downloaded! (${completed!.fileName} · ${(completed!.totalBytes / (1024 * 1024)).toStringAsFixed(1)} MB)')
+                                    : (isEs
+                                          ? '¡Pista guardada en ${completed!.savedPath ?? completed!.fileName}!'
+                                          : 'Track saved to ${completed!.savedPath ?? completed!.fileName}!'),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    if (exportError != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        exportError!,
+                        style: const TextStyle(
+                          color: Colors.redAccent,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            );
+          },
+        );
+      },
+    ).whenComplete(() {
+      cancelToken?.cancel();
+    });
   }
 }

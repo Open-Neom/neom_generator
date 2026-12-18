@@ -113,10 +113,13 @@ class NeomSoundscapeSnapshot {
   final double ommingCyclePhase;
   final double instrumentPulse;
   final double airLevel;
+  final double loopLevel;
+  final int activeLoopCount;
   final double droneMix;
   final double ommingMix;
   final double airMix;
   final double instrumentMix;
+  final double loopMix;
   final NeomMantraVoice mantra;
   final NeomAtmosphereType atmosphere;
   final NeomInstrumentType instrument;
@@ -127,14 +130,79 @@ class NeomSoundscapeSnapshot {
     this.ommingCyclePhase = 0.0,
     this.instrumentPulse = 0.0,
     this.airLevel = 0.0,
+    this.loopLevel = 0.0,
+    this.activeLoopCount = 0,
     this.droneMix = 0.72,
     this.ommingMix = 0.62,
     this.airMix = 0.35,
     this.instrumentMix = 0.55,
+    this.loopMix = 0.85,
     this.mantra = NeomMantraVoice.om,
     this.atmosphere = NeomAtmosphereType.cosmicWind,
     this.instrument = NeomInstrumentType.tibetanGong,
   });
+}
+
+/// User-recorded or imported audio loop track (voice, mantra, acoustic bowl,
+/// flute, guitar, etc.) seamlessly looped and blended in real time inside
+/// [NeomSoundscapeEngine] — and automatically included in offline exports.
+class NeomLoopTrack {
+  final String id;
+  final String name;
+  final NeomAudioSample sample;
+  double volume;
+  double pan; // -1.0 left .. 0.0 center .. +1.0 right
+  double speed; // 0.5 .. 2.0 playback speed/pitch ratio
+  bool muted;
+  bool reverbSend;
+
+  double _readPos = 0.0;
+
+  NeomLoopTrack({
+    required this.id,
+    required this.name,
+    required this.sample,
+    this.volume = 0.85,
+    this.pan = 0.0,
+    this.speed = 1.0,
+    this.muted = false,
+    this.reverbSend = true,
+  });
+
+  double get durationSeconds =>
+      sample.durationSeconds / speed.clamp(0.5, 2.0);
+
+  double get progress =>
+      sample.length > 0 ? (_readPos / sample.length).clamp(0.0, 1.0) : 0.0;
+
+  void resetPosition() => _readPos = 0.0;
+
+  /// Reads the next linearly interpolated mono sample and wraps circularly.
+  double nextMono(double outputSampleRate) {
+    if (muted || sample.length < 2 || volume <= 0.001) return 0.0;
+    final len = sample.length;
+    final idx = _readPos.floor() % len;
+    final nextIdx = (idx + 1) % len;
+    final frac = _readPos - _readPos.floor();
+    final v = sample.samples[idx] * (1.0 - frac) + sample.samples[nextIdx] * frac;
+
+    final step = (sample.sampleRate / outputSampleRate) * speed.clamp(0.5, 2.0);
+    _readPos += step;
+    if (_readPos >= len) _readPos -= len * (_readPos ~/ len);
+    return v * volume.clamp(0.0, 1.2);
+  }
+
+  /// Creates an independent playhead copy sharing the immutable PCM buffer.
+  NeomLoopTrack cloneForOffline() => NeomLoopTrack(
+    id: id,
+    name: name,
+    sample: sample,
+    volume: volume,
+    pan: pan,
+    speed: speed,
+    muted: muted,
+    reverbSend: reverbSend,
+  );
 }
 
 /// Lightweight 2-pole constant-peak-gain bandpass resonator for vocal formants
@@ -365,6 +433,155 @@ class NeomSoundscapeEngine {
   double ommingMix = 0.62;
   double airMix = 0.35;
   double instrumentMix = 0.55;
+  double loopMix = 0.85;
+
+  // ─── User Voice / Sound Looper Tracks (up to 4 simultaneous layers) ───
+  static const int maxLoopTracks = 4;
+  final List<NeomLoopTrack> _loopTracks = [];
+  List<NeomLoopTrack> get loopTracks => List.unmodifiable(_loopTracks);
+
+  /// Adds a recorded or imported loop track (auto-spreading stereo pan).
+  NeomLoopTrack addLoopTrack({
+    required String name,
+    required NeomAudioSample sample,
+    double volume = 0.85,
+    double? pan,
+    double speed = 1.0,
+    bool reverbSend = true,
+  }) {
+    if (_loopTracks.length >= maxLoopTracks) {
+      _loopTracks.removeAt(0);
+    }
+    const defaultPans = [0.0, -0.26, 0.26, 0.0];
+    final assignedPan =
+        pan ?? defaultPans[_loopTracks.length % defaultPans.length];
+    final track = NeomLoopTrack(
+      id: 'loop_${DateTime.now().microsecondsSinceEpoch}_${_loopTracks.length}',
+      name: name,
+      sample: sample,
+      volume: volume,
+      pan: assignedPan,
+      speed: speed,
+      reverbSend: reverbSend,
+    );
+    _loopTracks.add(track);
+    return track;
+  }
+
+  void removeLoopTrack(String id) {
+    _loopTracks.removeWhere((t) => t.id == id);
+  }
+
+  void clearLoopTracks() {
+    _loopTracks.clear();
+    _currentLoopLevel = 0.0;
+  }
+
+  /// Processes raw recorded mono PCM samples into a seamless, click-free,
+  /// DC-removed, normalized circular loop ready for infinite playback.
+  static NeomAudioSample buildSeamlessLoopSample(
+    Float32List rawSamples, {
+    required int sampleRate,
+    double crossfadeSeconds = 0.30,
+  }) {
+    if (rawSamples.length < 64) {
+      return NeomAudioSample(
+        samples: Float32List.fromList(rawSamples),
+        sampleRate: sampleRate,
+      );
+    }
+
+    // 1. Remove DC offset & find peak
+    double mean = 0.0;
+    for (int i = 0; i < rawSamples.length; i++) {
+      mean += rawSamples[i];
+    }
+    mean /= rawSamples.length;
+
+    // 2. Trim dead silence at edges (< -44 dB) keeping a 60 ms breathing margin
+    const silenceThreshold = 0.006;
+    final margin = (sampleRate * 0.06).round();
+    int start = 0;
+    while (start < rawSamples.length - 1 &&
+        (rawSamples[start] - mean).abs() < silenceThreshold) {
+      start++;
+    }
+    int end = rawSamples.length - 1;
+    while (end > start && (rawSamples[end] - mean).abs() < silenceThreshold) {
+      end--;
+    }
+    start = max(0, start - margin);
+    end = min(rawSamples.length - 1, end + margin);
+
+    // If audio was essentially silent, keep full recording as-is
+    if (end - start < sampleRate ~/ 4) {
+      start = 0;
+      end = rawSamples.length - 1;
+    }
+
+    final trimmedLen = end - start + 1;
+    final work = Float32List(trimmedLen);
+    double peak = 0.0;
+    for (int i = 0; i < trimmedLen; i++) {
+      final v = rawSamples[start + i] - mean;
+      work[i] = v;
+      final a = v.abs();
+      if (a > peak) peak = a;
+    }
+
+    // Gentle normalization (cap boost at 10x so room floor noise isn't over-amplified)
+    final normGain = peak > 1e-5 ? min(0.84 / peak, 10.0) : 1.0;
+    for (int i = 0; i < trimmedLen; i++) {
+      work[i] = (work[i] * normGain).clamp(-1.0, 1.0);
+    }
+
+    // 3. Equal-power circular crossfade so loop seam has zero pop/click
+    final desiredFade = (sampleRate * crossfadeSeconds).round();
+    final overlap = min(desiredFade, trimmedLen ~/ 5);
+    if (overlap < 16 || trimmedLen - overlap < 64) {
+      return NeomAudioSample(samples: work, sampleRate: sampleRate);
+    }
+
+    final outLen = trimmedLen - overlap;
+    final seamless = Float32List(outLen);
+    for (int i = 0; i < outLen; i++) {
+      if (i < overlap) {
+        final u = i / overlap;
+        final gIn = sin(u * pi * 0.5);
+        final gOut = cos(u * pi * 0.5);
+        seamless[i] = (work[i] * gIn + work[outLen + i] * gOut).clamp(-1.0, 1.0);
+      } else {
+        seamless[i] = work[i];
+      }
+    }
+
+    return NeomAudioSample(samples: seamless, sampleRate: sampleRate);
+  }
+
+  /// Creates an isolated offline clone sharing immutable PCM sample buffers
+  /// so multi-minute WAV export never touches or glitches live audio playback.
+  NeomSoundscapeEngine cloneForOfflineExport() {
+    final copy = NeomSoundscapeEngine()
+      ..enabled = enabled
+      ..droneMix = droneMix
+      ..droneWarmth = droneWarmth
+      ..ommingMix = ommingMix
+      ..airMix = airMix
+      ..instrumentMix = instrumentMix
+      ..loopMix = loopMix
+      ..mantra = mantra
+      ..atmosphere = atmosphere
+      ..instrument = instrument
+      ..ommingCycleSeconds = ommingCycleSeconds
+      ..instrumentIntervalSeconds = instrumentIntervalSeconds;
+
+    _instrumentSamples.forEach((k, v) => copy._instrumentSamples[k] = v);
+    copy._ambientAirSample = _ambientAirSample;
+    for (final track in _loopTracks) {
+      copy._loopTracks.add(track.cloneForOffline());
+    }
+    return copy;
+  }
 
   // ─── Layer Profiles ───
   NeomMantraVoice mantra = NeomMantraVoice.om;
@@ -495,6 +712,7 @@ class NeomSoundscapeEngine {
   double _currentOmmingLevel = 0.0;
   double _currentInstrumentPulse = 0.0;
   double _currentAirLevel = 0.0;
+  double _currentLoopLevel = 0.0;
 
   NeomSoundscapeSnapshot get snapshot => NeomSoundscapeSnapshot(
     enabled: enabled,
@@ -502,10 +720,13 @@ class NeomSoundscapeEngine {
     ommingCyclePhase: _omCyclePhase,
     instrumentPulse: _currentInstrumentPulse,
     airLevel: _currentAirLevel,
+    loopLevel: _currentLoopLevel,
+    activeLoopCount: _loopTracks.where((t) => !t.muted).length,
     droneMix: droneMix,
     ommingMix: ommingMix,
     airMix: airMix,
     instrumentMix: instrumentMix,
+    loopMix: loopMix,
     mantra: mantra,
     atmosphere: atmosphere,
     instrument: instrument,
@@ -588,6 +809,10 @@ class NeomSoundscapeEngine {
     _currentOmmingLevel = 0.0;
     _currentInstrumentPulse = 0.0;
     _currentAirLevel = 0.0;
+    _currentLoopLevel = 0.0;
+    for (final t in _loopTracks) {
+      t.resetPosition();
+    }
   }
 
   /// Fast deterministic Xorshift32 noise in [-1.0, 1.0].
@@ -914,10 +1139,44 @@ class NeomSoundscapeEngine {
     _currentInstrumentPulse *= 0.99993;
 
     // ═══════════════════════════════════════════════════════════
-    // 5. GENTLE STEREO TEMPLE SPACE DIFFUSION (Omming + Instruments)
+    // 5. USER VOICE / SOUND LOOPER TRACKS (Seamless Stereo Layers)
     // ═══════════════════════════════════════════════════════════
-    final wetSendL = omL * 0.42 + instL * 0.55;
-    final wetSendR = omR * 0.42 + instR * 0.55;
+    double loopL = 0.0;
+    double loopR = 0.0;
+    double loopWetL = 0.0;
+    double loopWetR = 0.0;
+    final safeLoopMix = loopMix.clamp(0.0, 1.0);
+    if (_loopTracks.isNotEmpty && safeLoopMix > 0.001) {
+      for (int t = 0; t < _loopTracks.length; t++) {
+        final track = _loopTracks[t];
+        if (track.muted) continue;
+        final s = track.nextMono(sampleRate);
+        if (s == 0.0) continue;
+        final panAngle = ((track.pan.clamp(-1.0, 1.0) + 1.0) * 0.25) * pi;
+        final sL = s * cos(panAngle);
+        final sR = s * sin(panAngle);
+        loopL += sL;
+        loopR += sR;
+        if (track.reverbSend) {
+          loopWetL += sL;
+          loopWetR += sR;
+        }
+      }
+      loopL *= safeLoopMix * 0.85;
+      loopR *= safeLoopMix * 0.85;
+      loopWetL *= safeLoopMix * 0.42;
+      loopWetR *= safeLoopMix * 0.42;
+      final absLoop = (loopL.abs() + loopR.abs()) * 0.5;
+      _currentLoopLevel = _currentLoopLevel * 0.996 + absLoop * 0.004;
+    } else {
+      _currentLoopLevel *= 0.995;
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // 6. GENTLE STEREO TEMPLE SPACE DIFFUSION (Omming + Instruments + Loops)
+    // ═══════════════════════════════════════════════════════════
+    final wetSendL = omL * 0.42 + instL * 0.55 + loopWetL;
+    final wetSendR = omR * 0.42 + instR * 0.55 + loopWetR;
 
     final delayedL = _delayBufL[_delayIdxL];
     final delayedR = _delayBufR[_delayIdxR];
@@ -931,8 +1190,8 @@ class NeomSoundscapeEngine {
     _delayIdxL = (_delayIdxL + 1) % _delayLenL;
     _delayIdxR = (_delayIdxR + 1) % _delayLenR;
 
-    final outL = padL + omL + airL + instL + _delayLpL * 0.32;
-    final outR = padR + omR + airR + instR + _delayLpR * 0.32;
+    final outL = padL + omL + airL + instL + loopL + _delayLpL * 0.32;
+    final outR = padR + omR + airR + instR + loopR + _delayLpR * 0.32;
     return (outL, outR);
   }
 

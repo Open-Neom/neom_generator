@@ -1,10 +1,13 @@
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neom_generator/data/neom_soundscape_catalog.dart';
+import 'package:neom_generator/engine/audio/neom_audio_file_saver_stub.dart';
 import 'package:neom_generator/engine/audio/neom_pcm_backend.dart';
+import 'package:neom_generator/engine/audio/neom_soundscape_exporter.dart';
 import 'package:neom_generator/engine/audio/neom_wav_sample_loader.dart';
 import 'package:neom_generator/engine/neom_sine_engine.dart';
 import 'package:neom_generator/engine/neom_soundscape_engine.dart';
@@ -288,6 +291,155 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
+    });
+
+    testWidgets('NeomSoundscapePlayerPage opens Looper and 60-min Export sheets cleanly', (
+      tester,
+    ) async {
+      Sint.locale = const Locale('es');
+      addTearDown(() => Sint.locale = null);
+
+      await tester.pumpWidget(
+        SintMaterialApp(
+          theme: ThemeData.dark(),
+          home: const NeomSoundscapePlayerPage(
+            initialPreset: NeomSoundscapeCatalog.thirdEyeOm,
+            autoStart: false,
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // Open Looper sheet
+      await tester.tap(find.byKey(const ValueKey('soundscape-looper-button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Looper de Voces & Sonidos'), findsOneWidget);
+      expect(find.byKey(const ValueKey('looper-record-btn')), findsOneWidget);
+      Navigator.of(tester.element(find.text('Looper de Voces & Sonidos'))).pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // Open Export sheet
+      await tester.tap(find.byKey(const ValueKey('soundscape-export-button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Exportar y Descargar Pista'), findsOneWidget);
+      expect(find.text('60 min'), findsOneWidget);
+      await tester.drag(find.byType(ListView).last, const Offset(0, -400));
+      await tester.pump();
+      await tester.drag(find.byType(ListView).last, const Offset(0, -400));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('soundscape-start-export-btn')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+  });
+
+  group('Voice Looper & Offline 60-Min WAV Exporter', () {
+    test('buildSeamlessLoopSample trims silence, normalizes, and crossfades smoothly', () {
+      const sr = 22050;
+      final raw = Float32List(sr * 3); // 3s with leading/trailing silence
+      for (int i = sr ~/ 2; i < (sr * 2.5).round(); i++) {
+        raw[i] = 0.25 * sin(2 * pi * 220.0 * i / sr);
+      }
+
+      final seamless = NeomSoundscapeEngine.buildSeamlessLoopSample(
+        raw,
+        sampleRate: sr,
+      );
+      expect(seamless.durationSeconds, greaterThan(1.4));
+      expect(seamless.durationSeconds, lessThan(2.3));
+
+      double peak = 0;
+      for (final v in seamless.samples) {
+        expect(v.isFinite, isTrue);
+        if (v.abs() > peak) peak = v.abs();
+      }
+      expect(peak, greaterThan(0.7));
+      expect(peak, lessThanOrEqualTo(1.0));
+    });
+
+    test('multi-track loopers mix into soundscape and export cleanly as stereo WAV (clamped <= 60 min)', () async {
+      const cfgOverLimit = NeomSoundscapeExportConfig(
+        title: 'Tercer Ojo · Ajna (OM)',
+        durationMinutes: 95,
+        carrierHz: 221.23,
+        binauralBeatHz: 4.0,
+      );
+      expect(cfgOverLimit.clampedMinutes, 60);
+      expect(cfgOverLimit.buildFileName(), 'cyberneom_tercer_ojo_ajna_om_60min.wav');
+
+      final sc = NeomSoundscapeEngine()..enabled = true;
+      NeomSoundscapeCatalog.thirdEyeOm.applyTo(sc);
+
+      // Add a synthetic voice loop track
+      final voiceBuf = Float32List(22050 * 2);
+      for (int i = 0; i < voiceBuf.length; i++) {
+        voiceBuf[i] = 0.5 * sin(2 * pi * 165.0 * i / 22050);
+      }
+      sc.addLoopTrack(
+        name: 'Voz 1',
+        sample: NeomSoundscapeEngine.buildSeamlessLoopSample(
+          voiceBuf,
+          sampleRate: 22050,
+        ),
+      );
+      expect(sc.loopTracks.length, 1);
+
+      final sink = InMemoryWavExportSink();
+      double lastProgress = 0.0;
+      final result = await NeomSoundscapeExporter.exportWav(
+        sourceSoundscape: sc,
+        config: const NeomSoundscapeExportConfig(
+          title: 'Prueba Loop',
+          durationMinutes: 5,
+          quality: NeomExportQuality.standard,
+          carrierHz: 221.23,
+          binauralBeatHz: 4.0,
+        ),
+        overrideTotalSeconds: 2, // fast deterministic 2s render in test
+        sink: sink,
+        onProgress: (p) => lastProgress = p,
+      );
+
+      expect(result, isNotNull);
+      expect(lastProgress, closeTo(1.0, 1e-6));
+      // 44 header + 2s * 22050 frames * 4 bytes stereo = 176444 bytes
+      expect(sink.bytes.length, 44 + 2 * 22050 * 4);
+
+      final decoded = NeomWavSampleLoader.decodeWavBytes(sink.bytes);
+      expect(decoded, isNotNull);
+      expect(decoded!.sampleRate, 22050);
+      expect(decoded.durationSeconds, closeTo(2.0, 0.01));
+
+      double maxAbs = 0;
+      for (final s in decoded.samples) {
+        if (s.abs() > maxAbs) maxAbs = s.abs();
+      }
+      expect(maxAbs, greaterThan(0.15));
+    });
+
+    test('offline exporter supports instant cancellation', () async {
+      final sc = NeomSoundscapeEngine()..enabled = true;
+      final token = NeomExportCancelToken()..cancel();
+      final sink = InMemoryWavExportSink();
+
+      final result = await NeomSoundscapeExporter.exportWav(
+        sourceSoundscape: sc,
+        config: const NeomSoundscapeExportConfig(
+          title: 'Cancel Test',
+          durationMinutes: 10,
+          carrierHz: 136.1,
+          binauralBeatHz: 6.0,
+        ),
+        overrideTotalSeconds: 5,
+        sink: sink,
+        cancelToken: token,
+      );
+      expect(result, isNull);
     });
   });
 }
