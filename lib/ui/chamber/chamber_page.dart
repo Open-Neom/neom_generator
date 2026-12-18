@@ -6,6 +6,7 @@ import 'package:neom_commons/ui/theme/app_theme.dart';
 import 'package:neom_commons/utils/constants/app_page_id_constants.dart';
 import 'package:neom_commons/utils/constants/translations/app_translation_constants.dart';
 import 'package:neom_commons/utils/constants/translations/common_translation_constants.dart';
+import 'package:neom_core/utils/constants/app_route_constants.dart';
 import 'package:neom_core/utils/enums/owner_type.dart';
 import 'package:rflutter_alert/rflutter_alert.dart';
 import 'package:sint/sint.dart';
@@ -164,7 +165,72 @@ class ChamberPage extends StatelessWidget {
                       ));
                     },
                   ),
-                  Expanded(child: buildChamberList(context, controller)),
+                  Expanded(
+                    child: controller.chambers.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.auto_awesome_rounded,
+                                    size: 46,
+                                    color: AppColor.bondiBlue75,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  const Text(
+                                    'Aún no tienes listas de presets guardadas',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  const Text(
+                                    'Crea tu primera lista arriba o explora directamente la Cámara Neom y las Experiencias 3D.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: Colors.white60,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 18),
+                                  Wrap(
+                                    spacing: 10,
+                                    runSpacing: 10,
+                                    alignment: WrapAlignment.center,
+                                    children: [
+                                      FilledButton.icon(
+                                        onPressed: () => Sint.toNamed(
+                                          AppRouteConstants.chamberExperiences,
+                                        ),
+                                        icon: const Icon(
+                                          Icons.view_in_ar_rounded,
+                                          size: 18,
+                                        ),
+                                        label: const Text('Explorar Experiencias 3D'),
+                                      ),
+                                      OutlinedButton.icon(
+                                        onPressed: () => Sint.toNamed(
+                                          AppRouteConstants.generator,
+                                        ),
+                                        icon: const Icon(
+                                          Icons.graphic_eq_rounded,
+                                          size: 18,
+                                        ),
+                                        label: const Text('Abrir Cámara Neom'),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : buildChamberList(context, controller),
+                  ),
                 ],
               )
           ),

@@ -19,6 +19,7 @@ import '../../utils/constants/generator_translation_constants.dart';
 import '../../utils/incienso_icons.dart';
 import '../incienso/incienso_detail_sheet.dart';
 import '../soundscape/neom_soundscape_catalog_page.dart';
+import '../soundscape/neom_soundscape_visual_registry.dart';
 
 enum _ExperienceCategory { visuals, soundscapes, inciensos, states }
 
@@ -104,7 +105,7 @@ class _NeomExperiencesPageState extends State<NeomExperiencesPage> {
   }
 
   Widget _buildCategorySelector(bool isEs) {
-    final visualCount = kIsWeb ? 6 : 8;
+    final visualCount = kIsWeb ? 8 : 10;
     final inciensoCount = InciensoCatalog.free.length + InciensoCatalog.pro.length;
     final stateCount = StateCatalog.free.length;
 
@@ -241,6 +242,32 @@ class _NeomExperiencesPageState extends State<NeomExperiencesPage> {
 
   List<Widget> _buildVisualsView(bool isEs, int columns) {
     final geometryCards = [
+      _visualCard(
+        icon: Icons.view_in_ar_rounded,
+        title: isEs ? 'Espacio 3D Reactivo' : 'Reactive 3D Space',
+        subtitle: isEs
+            ? 'Santuario 3D 360° que cambia con tu Hz, Omming y gong'
+            : '360° 3D Sanctuary morphing with Hz, Omming & gong',
+        tag: '3D · 360°',
+        color: const Color(0xFF64FFDA),
+        onTap: () => Sint.toNamed(
+          NeomSoundscapeRoutes.player,
+          arguments: {'visualMode': NeomAmbientVisualMode.spatial3d},
+        ),
+      ),
+      _visualCard(
+        icon: Icons.spa_rounded,
+        title: isEs ? 'Mandalas & Omming' : 'Mandalas & Omming',
+        subtitle: isEs
+            ? 'Mantras vivos, looper de voz, Propiarmonía y exportar WAV'
+            : 'Live chants, voice looper, Propiarmonía & WAV export',
+        tag: isEs ? 'Vivo · WAV' : 'Live · WAV',
+        color: const Color(0xFFFFB74D),
+        onTap: () => Sint.toNamed(
+          NeomSoundscapeRoutes.player,
+          arguments: {'visualMode': NeomAmbientVisualMode.mandala},
+        ),
+      ),
       _visualCard(
         icon: Icons.auto_awesome,
         title: GeneratorTranslationConstants.fractalVisualization.tr,
