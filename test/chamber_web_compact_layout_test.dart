@@ -279,4 +279,49 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets(
+    'AppBar Ajustes consolidates Circuit/Perimeter waves and dial has Fullscreen 3D button on right',
+    (tester) async {
+      final controller = await mount(tester, const Size(1440, 900));
+      final dial = find.byKey(const ValueKey('chamber-web-dial'));
+      final fsBtn = find.byKey(const ValueKey('chamber-dial-fullscreen-living'));
+      expect(fsBtn.hitTestable(), findsOneWidget);
+      expect(
+        tester.getRect(fsBtn).left,
+        greaterThan(tester.getRect(dial).center.dx),
+      );
+
+      final settingsBtn = find.byKey(const ValueKey('chamber-web-settings-button'));
+      expect(settingsBtn.hitTestable(), findsOneWidget);
+      await tester.tap(settingsBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(
+        find.byKey(const ValueKey('chamber-setting-circuit-wave')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('chamber-setting-perimeter-wave')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('chamber-setting-auto-omming')),
+        findsOneWidget,
+      );
+
+      // Toggle Circuit Wave inside Ajustes
+      expect(controller.showCircuitWave.value, isTrue);
+      final circuitSwitch = find.descendant(
+        of: find.byKey(const ValueKey('chamber-setting-circuit-wave')),
+        matching: find.byType(Switch),
+      );
+      await tester.tap(circuitSwitch);
+      await tester.pump();
+      expect(controller.showCircuitWave.value, isFalse);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }

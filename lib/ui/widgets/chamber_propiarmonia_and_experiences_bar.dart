@@ -3,9 +3,45 @@ import 'package:neom_core/utils/constants/app_route_constants.dart';
 import 'package:sint/sint.dart';
 
 import '../../engine/audio/neom_propiarmonia_tracker.dart';
+import '../../engine/neom_breath_engine.dart';
 import '../neom_generator_controller.dart';
 import '../soundscape/neom_soundscape_catalog_page.dart';
 import '../soundscape/neom_soundscape_visual_registry.dart';
+
+/// Launches the Living Experience / 3D Sanctuary (`NeomSoundscapePlayerPage`)
+/// seeded with Cámara Neom's live frequency, binaural beat, spatial panning,
+/// and breathing settings so transitioning from the dial feels seamless.
+void launchChamberLivingExperience(
+  NeomGeneratorController controller, {
+  NeomAmbientVisualMode? mode,
+}) {
+  NeomAmbientVisualMode targetMode = mode ?? NeomAmbientVisualMode.spatial3d;
+  if (mode == null) {
+    try {
+      targetMode = controller.preferredLivingVisualMode.value;
+    } on NoSuchMethodError {
+      targetMode = NeomAmbientVisualMode.spatial3d;
+    }
+  }
+  final args = <String, dynamic>{
+    'visualMode': targetMode,
+    'fromChamber': true,
+  };
+  try {
+    args['carrierHz'] = controller.effectiveFrequency;
+    args['binauralBeatHz'] = controller.currentBeat.value;
+    args['volume'] = controller.currentVol.value;
+    args['spatialMode'] = controller.spatialMode.value;
+    args['spatialIntensity'] = controller.spatialIntensity.value;
+    args['orbitSpeed'] = controller.orbitSpeed.value;
+    args['breathEnabled'] = controller.breathMode.value != NeomBreathMode.off;
+    args['breathRpm'] = controller.breathRate.value;
+    args['breathDepth'] = controller.breathDepth.value;
+  } catch (_) {
+    // Lightweight test fakes may omit optional audio/spatial fields.
+  }
+  Sint.toNamed(NeomSoundscapeRoutes.player, arguments: args);
+}
 
 /// Compact live Propiarmonía ("Omming") practice strip for Cámara Neom.
 ///
@@ -34,6 +70,7 @@ class ChamberPropiarmoniaBar extends StatelessWidget {
       final tracking = trackingRx.value;
       final snap = snapRx.value;
       final singing = snap.isOmmingNow;
+      final hasOmming = snap.hasOmmingActivity;
       final accent = singing
           ? const Color(0xFF00E676)
           : tracking
@@ -67,14 +104,18 @@ class ChamberPropiarmoniaBar extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    tracking || snap.totalOmmingSeconds > 0
+                    hasOmming
                         ? 'Propiarmonía · ॐ ${snap.formattedOmmingTime} (${snap.ommingPercent}%)'
-                        : (isEs
-                              ? 'Propiarmonía · Medir Omming'
-                              : 'Propiarmonía · Track Omming'),
+                        : tracking
+                            ? (isEs
+                                  ? 'Propiarmonía · Midiendo Omming'
+                                  : 'Propiarmonía · Measuring Omming')
+                            : (isEs
+                                  ? 'Propiarmonía · Omming automático'
+                                  : 'Propiarmonía · Auto Omming'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
@@ -87,11 +128,15 @@ class ChamberPropiarmoniaBar extends StatelessWidget {
                                     ? 'Omming activo · ${snap.ommingPhraseCount} cantos · Armonía ${(snap.harmonicResonance * 100).round()}%'
                                     : 'Omming detected · ${snap.ommingPhraseCount} chants · Harmony ${(snap.harmonicResonance * 100).round()}%')
                               : (isEs
-                                    ? 'Escuchando tu OM sin cambiar ${controller.currentFreq.value.toStringAsFixed(0)} Hz...'
-                                    : 'Listening for OM without changing ${controller.currentFreq.value.toStringAsFixed(0)} Hz...'))
-                        : (isEs
-                              ? 'Mide tu tiempo de canto OM sin alterar tu frecuencia'
-                              : 'Measure OM chanting time without altering your Hz'),
+                                    ? 'Escuchando desde el inicio · si no cantas OM se descarta'
+                                    : 'Listening from start · discarded if no OM chanting'))
+                        : hasOmming
+                            ? (isEs
+                                  ? '${snap.ommingPhraseCount} cantos OM registrados · Armonía ${(snap.harmonicResonance * 100).round()}%'
+                                  : '${snap.ommingPhraseCount} OM chants recorded · Harmony ${(snap.harmonicResonance * 100).round()}%')
+                            : (isEs
+                                  ? 'Se mide al iniciar la sesión sin alterar tu frecuencia'
+                                  : 'Measured automatically on start without altering Hz'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Colors.white60, fontSize: 10.5),
@@ -99,14 +144,14 @@ class ChamberPropiarmoniaBar extends StatelessWidget {
                 ],
               ),
             ),
-            if (snap.totalOmmingSeconds > 0 && !tracking)
+            if (hasOmming && !tracking)
               IconButton(
-                tooltip: isEs ? 'Reiniciar contador' : 'Reset counter',
+                tooltip: isEs ? 'Descartar medición' : 'Discard measurement',
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                 icon: const Icon(
-                  Icons.refresh_rounded,
+                  Icons.close_rounded,
                   color: Colors.white54,
                   size: 16,
                 ),
@@ -130,7 +175,7 @@ class ChamberPropiarmoniaBar extends StatelessWidget {
               ),
               label: Text(
                 tracking
-                    ? (isEs ? 'Detener' : 'Stop')
+                    ? (isEs ? 'Pausar' : 'Pause')
                     : (isEs ? 'Medir' : 'Track'),
                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
               ),
@@ -157,36 +202,36 @@ class ChamberExperiencesSpotlight extends StatelessWidget {
         icon: Icons.view_in_ar_rounded,
         label: isEs ? 'Espacio 3D' : '3D Space',
         color: const Color(0xFF64FFDA),
-        onTap: () => Sint.toNamed(
-          NeomSoundscapeRoutes.player,
-          arguments: {'visualMode': NeomAmbientVisualMode.spatial3d},
+        onTap: () => launchChamberLivingExperience(
+          controller,
+          mode: NeomAmbientVisualMode.spatial3d,
         ),
       ),
       (
         icon: Icons.spa_rounded,
         label: isEs ? 'Mandalas & OM' : 'Mandala & OM',
         color: const Color(0xFFFFB74D),
-        onTap: () => Sint.toNamed(
-          NeomSoundscapeRoutes.player,
-          arguments: {'visualMode': NeomAmbientVisualMode.mandala},
+        onTap: () => launchChamberLivingExperience(
+          controller,
+          mode: NeomAmbientVisualMode.mandala,
         ),
       ),
       (
         icon: Icons.blur_on_rounded,
         label: isEs ? 'Fractales' : 'Fractals',
         color: const Color(0xFFBA68C8),
-        onTap: () => Sint.toNamed(
-          NeomSoundscapeRoutes.player,
-          arguments: {'visualMode': NeomAmbientVisualMode.fractal},
+        onTap: () => launchChamberLivingExperience(
+          controller,
+          mode: NeomAmbientVisualMode.fractal,
         ),
       ),
       (
         icon: Icons.grain_rounded,
         label: isEs ? 'Cimática' : 'Cymatics',
         color: const Color(0xFF4FC3F7),
-        onTap: () => Sint.toNamed(
-          NeomSoundscapeRoutes.player,
-          arguments: {'visualMode': NeomAmbientVisualMode.cymatics},
+        onTap: () => launchChamberLivingExperience(
+          controller,
+          mode: NeomAmbientVisualMode.cymatics,
         ),
       ),
       (

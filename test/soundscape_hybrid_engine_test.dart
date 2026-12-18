@@ -286,14 +286,17 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
-      expect(find.text('Adapta tu experiencia'), findsOneWidget);
-      expect(find.text('Omming'), findsOneWidget);
-      expect(find.text('Presencia vocal'), findsOneWidget);
+      expect(find.text('Mixer · Adapta tu experiencia'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('soundscape-giglab-mixer-console')),
+        findsOneWidget,
+      );
+      expect(find.text('Ritmo de canto'), findsOneWidget);
 
-      // Switch to Ambiente tab inside the compact tabbed dock (no scroll needed)
-      await tester.tap(find.text('Ambiente'));
+      // Select Ambiente channel strip inside the GigLab-style mixer console
+      await tester.tap(find.byKey(const ValueKey('mixer-strip-ambience')));
       await tester.pump();
-      expect(find.text('Intensidad'), findsOneWidget);
+      expect(find.text('Lluvia Suave'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
@@ -488,11 +491,21 @@ void main() {
 
       final active = analyzer.buildSnapshot(isTracking: true);
       expect(active.isOmmingNow, isTrue);
+      expect(active.hasOmmingActivity, isTrue);
       expect(active.totalOmmingSeconds, greaterThan(1.5));
       expect(active.ommingPhraseCount, equals(1));
       expect(active.longestOmmingSeconds, greaterThan(1.5));
       expect(active.harmonicResonance, greaterThan(0.85));
       expect(active.ommingRatio, greaterThan(0.40));
+
+      // Zero-Omming snapshot is explicitly discardable
+      const silentSnap = NeomPropiarmoniaSnapshot(
+        isTracking: false,
+        sessionSeconds: 120.0,
+        totalOmmingSeconds: 0.4,
+        ommingPhraseCount: 0,
+      );
+      expect(silentSnap.hasOmmingActivity, isFalse);
     });
 
     test('InciensoSession persists Propiarmonía Omming fields with safe defaults', () {
@@ -579,13 +592,22 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
-      // Open Adapta dock and tap Paneo tab
+      // Open GigLab-style Mixer dock and tap Master/Paneo strip
       await tester.tap(find.byKey(const ValueKey('soundscape-mixer-button')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      await tester.ensureVisible(find.text('Paneo'));
+      expect(
+        find.byKey(const ValueKey('soundscape-giglab-mixer-console')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('mixer-strip-omming')), findsOneWidget);
+      expect(find.byKey(const ValueKey('mixer-strip-ambience')), findsOneWidget);
+      expect(find.byKey(const ValueKey('mixer-strip-instrument')), findsOneWidget);
+      expect(find.byKey(const ValueKey('mixer-strip-drone')), findsOneWidget);
+      final panStrip = find.byKey(const ValueKey('mixer-strip-pan'));
+      await tester.ensureVisible(panStrip);
       await tester.pump();
-      await tester.tap(find.text('Paneo'));
+      await tester.tap(panStrip);
       await tester.pump();
       expect(find.text('Paneo espacial'), findsOneWidget);
       expect(tester.takeException(), isNull);

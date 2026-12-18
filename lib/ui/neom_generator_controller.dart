@@ -65,6 +65,7 @@ import '../utils/enums/neom_frequency_target.dart';
 import '../utils/enums/neom_numeric_target.dart';
 import '../utils/enums/neom_spatial_mode.dart';
 import '../utils/enums/neom_visual_mode.dart';
+import 'soundscape/neom_soundscape_visual_registry.dart';
 import 'widgets/incienso_review_modal.dart';
 
 class _PracticeLibrary {
@@ -153,9 +154,12 @@ class NeomGeneratorController extends SintController
   final RxDouble currentBeat = 0.0.obs; // La diferencia para el binaural
   final RxInt currentOctave = 0.obs; // Octave shift: -4=/16 ... 0=1x ... +4=x16
 
-  // Visual effect flags (web)
+  // Visual & practice settings (consolidated under Chamber "Ajustes")
   final RxBool showCircuitWave = true.obs;
   final RxBool showPerimeterWave = true.obs;
+  final RxBool autoMeasureOmming = true.obs;
+  final Rx<NeomAmbientVisualMode> preferredLivingVisualMode =
+      NeomAmbientVisualMode.spatial3d.obs;
 
   // Posición Espacial (Solo visual/guardado por ahora en modo binaural)
   final RxDouble posX = 0.0.obs;
@@ -887,6 +891,7 @@ class NeomGeneratorController extends SintController
     try {
       if (!requested) {
         final stopping = _sineEngine.stop();
+        _finalizeOmmingForSession();
         _finishAudioSession(endFrame: _sineEngine.playedFrames);
         await stopping;
       } else {
@@ -947,6 +952,11 @@ class NeomGeneratorController extends SintController
         if (!(_waveTicker?.isActive ?? false)) {
           _visualFrameTiming.reset();
           _waveTicker?.start();
+        }
+        // Automatically listen for sustained OM chanting from the beginning of
+        // the session so Propiarmonía is verified passively; discarded if none.
+        if (autoMeasureOmming.value && !isRecording.value) {
+          unawaited(_autoStartOmmingPractice());
         }
       }
     } catch (e, st) {
@@ -1530,13 +1540,87 @@ class NeomGeneratorController extends SintController
     }
   }
 
+  Future<void> _autoStartOmmingPractice() async {
+    if (_isDisposed ||
+        isRecording.value ||
+        (!kIsWeb && _usesVoiceAdapter) ||
+        !propiarmoniaTracker.supportsLiveMic) {
+      return;
+    }
+    if (isTrackingOmming.value) {
+      propiarmoniaTracker.resetMetrics();
+      propiarmoniaSnapshot.value = propiarmoniaTracker.snapshot;
+      return;
+    }
+    propiarmoniaTracker.onUpdate = (snap) {
+      if (_isDisposed) return;
+      propiarmoniaSnapshot.value = snap;
+      isTrackingOmming.value = snap.isTracking;
+    };
+    try {
+      await propiarmoniaTracker.start(
+        readTargetCarrierHz: () => currentFreq.value,
+        resetMetrics: true,
+      );
+      if (!_isDisposed) {
+        isTrackingOmming.value = true;
+        propiarmoniaSnapshot.value = propiarmoniaTracker.snapshot;
+        update([AppPageIdConstants.generator]);
+      }
+    } catch (_) {
+      // Passive auto-measurement must never interrupt or alarm playback when
+      // microphone permission is declined or unavailable on desktop/tests.
+      if (!_isDisposed) {
+        isTrackingOmming.value = false;
+      }
+    }
+  }
+
+  /// Stops live Omming capture when a session ends. Keeps metrics if genuine
+  /// OM chanting occurred; silently discards zero-Omming sessions.
+  void _finalizeOmmingForSession() {
+    final snap = propiarmoniaTracker.snapshot;
+    final hadOmming = snap.hasOmmingActivity;
+    if (hadOmming) {
+      propiarmoniaSnapshot.value = NeomPropiarmoniaSnapshot(
+        isTracking: false,
+        isOmmingNow: false,
+        sessionSeconds: snap.sessionSeconds,
+        totalOmmingSeconds: snap.totalOmmingSeconds,
+        currentPhraseSeconds: 0.0,
+        longestOmmingSeconds: snap.longestOmmingSeconds,
+        ommingPhraseCount: snap.ommingPhraseCount,
+        liveRms: 0.0,
+        detectedVocalHz: 0.0,
+        harmonicResonance: snap.harmonicResonance,
+      );
+    } else {
+      propiarmoniaTracker.resetMetrics();
+      propiarmoniaSnapshot.value = const NeomPropiarmoniaSnapshot();
+    }
+    if (isTrackingOmming.value || propiarmoniaTracker.isTracking) {
+      isTrackingOmming.value = false;
+      unawaited(propiarmoniaTracker.stop().then((_) {
+        if (!hadOmming && !_isDisposed) {
+          propiarmoniaTracker.resetMetrics();
+          propiarmoniaSnapshot.value = const NeomPropiarmoniaSnapshot();
+        }
+      }));
+    }
+  }
+
   Future<void> toggleOmmingPractice() async {
     if (_isDisposed) return;
     if (isTrackingOmming.value) {
       final snap = await propiarmoniaTracker.stop();
       if (!_isDisposed) {
         isTrackingOmming.value = false;
-        propiarmoniaSnapshot.value = snap;
+        if (snap.hasOmmingActivity) {
+          propiarmoniaSnapshot.value = snap;
+        } else {
+          propiarmoniaTracker.resetMetrics();
+          propiarmoniaSnapshot.value = const NeomPropiarmoniaSnapshot();
+        }
         update([AppPageIdConstants.generator]);
       }
       return;
@@ -2334,6 +2418,8 @@ class NeomGeneratorController extends SintController
     InciensoSessionEnd endReason = InciensoSessionEnd.stoppedByUser,
   }) {
     final now = DateTime.now();
+    final om = propiarmoniaSnapshot.value;
+    final recordOmming = om.hasOmmingActivity;
     return InciensoSession(
       id: 'session_${now.millisecondsSinceEpoch}',
       userId: profile?.id,
@@ -2357,6 +2443,10 @@ class NeomGeneratorController extends SintController
       coherenceTimeline: inciensoTracker.coherenceTimeline,
       avgBreathCycleMs: inciensoTracker.avgBreathCycleMs,
       breathCV: inciensoTracker.breathCV,
+      ommingSeconds: recordOmming ? om.totalOmmingSeconds : 0.0,
+      ommingPhraseCount: recordOmming ? om.ommingPhraseCount : 0,
+      longestOmmingSeconds: recordOmming ? om.longestOmmingSeconds : 0.0,
+      ommingHarmonicScore: recordOmming ? om.harmonicResonance : 0.0,
       dominantState: inciensoTracker.dominantState,
       stateTimeSeconds: inciensoTracker.stateTimeMap.map(
         (k, v) => MapEntry(k.name, v),

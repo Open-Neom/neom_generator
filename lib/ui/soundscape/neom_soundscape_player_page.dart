@@ -16,8 +16,8 @@ import '../../engine/neom_breath_engine.dart';
 import '../../engine/neom_sine_engine.dart';
 import '../../engine/neom_soundscape_engine.dart';
 import '../../utils/enums/neom_spatial_mode.dart';
-import '../../utils/musical_note_helper.dart';
 import 'neom_mandala_vortex_painter.dart';
+import 'neom_soundscape_mixer_sheet.dart';
 import 'neom_soundscape_visual_registry.dart';
 
 /// Fullscreen sensory sanctuary player for Cyberneom's real-time hybrid
@@ -105,9 +105,11 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
   String? _looperError;
   VoidCallback? _refreshLooperSheet;
 
-  // Propiarmonía live Omming practice tracker (never changes root frequency)
+  // Propiarmonía live Omming practice tracker (auto-starts with session;
+  // zero-Omming sessions are silently discarded so practice stays uncluttered)
   final NeomPropiarmoniaTracker _propiarmoniaTracker = NeomPropiarmoniaTracker();
   NeomPropiarmoniaSnapshot _propiarmonia = const NeomPropiarmoniaSnapshot();
+  bool _ommingPausedByUser = false;
   String? _propiarmoniaError;
   VoidCallback? _refreshPropiarmoniaSheet;
 
@@ -117,6 +119,7 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
     _preset = _resolveInitialPreset();
     _visualMode = _resolveInitialVisualMode(_preset);
     _loadPresetIntoState(_preset, resetEngine: true);
+    _applyChamberArgumentsIfPresent();
     unawaited(_engine.soundscape.ensureDefaultAssetsLoaded().then((_) {
       if (mounted) setState(() {});
     }));
@@ -282,18 +285,108 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
     sc.instrumentIntervalSeconds = _instrumentIntervalSeconds;
   }
 
+  void _applyChamberArgumentsIfPresent() {
+    final args = Sint.arguments;
+    if (args is! Map) return;
+    bool changed = false;
+    final hz = args['carrierHz'];
+    if (hz is num && hz.isFinite && hz >= 40.0 && hz <= 1200.0) {
+      _carrierHz = hz.toDouble();
+      changed = true;
+    }
+    final beat = args['binauralBeatHz'];
+    if (beat is num && beat.isFinite && beat >= 0.0 && beat <= 40.0) {
+      _binauralBeatHz = beat.toDouble();
+      changed = true;
+    }
+    final vol = args['volume'];
+    if (vol is num && vol.isFinite && vol >= 0.1 && vol <= 1.0) {
+      _masterVolume = vol.toDouble();
+      changed = true;
+    }
+    final spMode = args['spatialMode'];
+    if (spMode is NeomSpatialMode) {
+      _spatialMode = spMode;
+      changed = true;
+    }
+    final spInt = args['spatialIntensity'];
+    if (spInt is num && spInt.isFinite) {
+      _spatialIntensity = spInt.toDouble().clamp(0.0, 1.0);
+      changed = true;
+    }
+    final orbSpd = args['orbitSpeed'];
+    if (orbSpd is num && orbSpd.isFinite) {
+      _orbitSpeed = orbSpd.toDouble().clamp(0.04, 0.35);
+      changed = true;
+    }
+    final bEnabled = args['breathEnabled'];
+    if (bEnabled is bool) {
+      _breathEnabled = bEnabled;
+      changed = true;
+    }
+    final bRpm = args['breathRpm'];
+    if (bRpm is num && bRpm.isFinite) {
+      _breathRpm = bRpm.toDouble().clamp(3.5, 8.0);
+      changed = true;
+    }
+    final bDepth = args['breathDepth'];
+    if (bDepth is num && bDepth.isFinite) {
+      _breathDepth = bDepth.toDouble().clamp(0.0, 1.0);
+      changed = true;
+    }
+    if (changed) _syncToEngine();
+  }
+
   Future<void> _startPlayback() async {
     _syncToEngine();
     try {
       await _engine.start();
       if (mounted) setState(() => _isPlaying = _engine.isPlaying);
+      if (_engine.isPlaying) {
+        unawaited(_autoStartPropiarmonia());
+      }
     } catch (_) {
       if (mounted) setState(() => _isPlaying = _engine.isPlaying);
     }
   }
 
+  Future<void> _autoStartPropiarmonia() async {
+    if (_ommingPausedByUser ||
+        _propiarmoniaTracker.isTracking ||
+        _loopRecorder.isRecording ||
+        !_propiarmoniaTracker.supportsLiveMic) {
+      return;
+    }
+    try {
+      await _propiarmoniaTracker.start(
+        readTargetCarrierHz: () => _carrierHz,
+        resetMetrics: !_propiarmonia.hasOmmingActivity,
+      );
+      _propiarmonia = _propiarmoniaTracker.snapshot;
+      _refreshPropiarmoniaSheet?.call();
+      if (mounted) setState(() {});
+    } catch (_) {
+      // Passive measurement from session start must never disrupt playback if
+      // mic permission is unavailable or declined.
+    }
+  }
+
   Future<void> _stopPlayback() async {
     await _engine.stop();
+    if (_propiarmoniaTracker.isTracking) {
+      final snap = await _propiarmoniaTracker.stop();
+      if (snap.hasOmmingActivity) {
+        _propiarmonia = snap;
+      } else {
+        // No OM chanting detected during session — discard cleanly
+        _propiarmoniaTracker.resetMetrics();
+        _propiarmonia = const NeomPropiarmoniaSnapshot();
+      }
+      _refreshPropiarmoniaSheet?.call();
+    } else if (!_propiarmonia.hasOmmingActivity) {
+      _propiarmoniaTracker.resetMetrics();
+      _propiarmonia = const NeomPropiarmoniaSnapshot();
+    }
     if (mounted) setState(() => _isPlaying = false);
   }
 
@@ -390,11 +483,19 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
   Future<void> _togglePropiarmoniaTracking() async {
     _propiarmoniaError = null;
     if (_propiarmoniaTracker.isTracking) {
-      _propiarmonia = await _propiarmoniaTracker.stop();
+      _ommingPausedByUser = true;
+      final snap = await _propiarmoniaTracker.stop();
+      if (snap.hasOmmingActivity) {
+        _propiarmonia = snap;
+      } else {
+        _propiarmoniaTracker.resetMetrics();
+        _propiarmonia = const NeomPropiarmoniaSnapshot();
+      }
       _refreshPropiarmoniaSheet?.call();
       if (mounted) setState(() {});
       return;
     }
+    _ommingPausedByUser = false;
     if (_loopRecorder.isRecording) {
       await _finishLoopRecording();
     }
@@ -745,11 +846,13 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                             icon: _propiarmonia.isOmmingNow
                                 ? Icons.graphic_eq_rounded
                                 : Icons.self_improvement_rounded,
-                            label: _propiarmonia.isTracking ||
-                                    _propiarmonia.totalOmmingSeconds > 0
+                            label: _propiarmonia.hasOmmingActivity
                                 ? 'ॐ ${_propiarmonia.formattedOmmingTime} · ${_propiarmonia.ommingPercent}%'
-                                : (isEs ? 'Medir Omming' : 'Track Omming'),
-                            active: _propiarmonia.isTracking,
+                                : _propiarmonia.isTracking
+                                    ? (isEs ? 'ॐ Midiendo...' : 'ॐ Listening...')
+                                    : (isEs ? 'Propiarmonía' : 'Propiarmonía'),
+                            active: _propiarmonia.isTracking ||
+                                _propiarmonia.hasOmmingActivity,
                             pulsing: _propiarmonia.isOmmingNow,
                             color: _propiarmonia.isOmmingNow
                                 ? const Color(0xFF00E676)
@@ -1005,11 +1108,11 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                           ),
                           const SizedBox(width: 12),
 
-                          // Friendly "Adaptar" Customizer Button
+                          // GigLab-style Mixer Customizer Button
                           _actionPill(
                             key: const ValueKey('soundscape-mixer-button'),
-                            icon: Icons.auto_fix_high_rounded,
-                            label: isEs ? 'Adaptar' : 'Customize',
+                            icon: Icons.tune_rounded,
+                            label: 'Mixer',
                             color: glow,
                             onTap: () => _openMixerSheet(context, locale, isEs),
                           ),
@@ -1258,537 +1361,102 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
   }
 
   // ═══════════════════════════════════════════════════════════
-  //  COMPACT TABBED "ADAPTAR" DOCK (ZERO LONG SCROLL)
+  //  GIGLAB-STYLE MIXER CONSOLE ("ADAPTA TU EXPERIENCIA")
   // ═══════════════════════════════════════════════════════════
 
   void _openMixerSheet(BuildContext context, String locale, bool isEs) {
-    final glow = Color(_preset.glowColorValue);
-    final primary = Color(_preset.primaryColorValue);
-    final secondary = Color(_preset.secondaryColorValue);
-    int activeTab = 0; // 0: Omming, 1: Ambiente, 2: Instrumento, 3: Paneo/Resp, 4: Fondo/Hz
-
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       barrierColor: Colors.black.withValues(alpha: 0.25),
-      constraints: const BoxConstraints(maxWidth: 520),
-      backgroundColor: const Color(0xF20B0D1A),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) {
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            void update(VoidCallback fn) {
-              setState(fn);
-              setSheetState(() {});
-              _syncToEngine();
+      constraints: const BoxConstraints(maxWidth: 580),
+      backgroundColor: Colors.transparent,
+      builder: (_) {
+        void update(VoidCallback fn) {
+          setState(fn);
+          _syncToEngine();
+        }
+
+        return NeomSoundscapeMixerSheet(
+          preset: _preset,
+          soundscape: _engine.soundscape,
+          locale: locale,
+          isEs: isEs,
+          isPlaying: _isPlaying,
+          timeSeconds: _timeSeconds,
+          visualMode: _visualMode,
+          carrierHz: _carrierHz,
+          binauralBeatHz: _binauralBeatHz,
+          masterVolume: _masterVolume,
+          droneMix: _droneMix,
+          ommingMix: _ommingMix,
+          ommingCycleSeconds: _ommingCycleSeconds,
+          mantra: _mantra,
+          atmosphere: _atmosphere,
+          airMix: _airMix,
+          instrument: _instrument,
+          instrumentMix: _instrumentMix,
+          instrumentIntervalSeconds: _instrumentIntervalSeconds,
+          spatialMode: _spatialMode,
+          spatialIntensity: _spatialIntensity,
+          orbitSpeed: _orbitSpeed,
+          breathEnabled: _breathEnabled,
+          breathRpm: _breathRpm,
+          overlayMandalaAura: _overlayMandalaAura,
+          onCarrierHzChanged: (v) => update(() => _carrierHz = v),
+          onBinauralBeatChanged: (v) => update(() => _binauralBeatHz = v),
+          onMasterVolumeChanged: (v) => update(() => _masterVolume = v),
+          onDroneMixChanged: (v) => update(() => _droneMix = v),
+          onOmmingMixChanged: (v) => update(() {
+            _ommingMix = v;
+            if (v > 0.05) _savedOmmingMix = v;
+          }),
+          onOmmingCycleChanged: (v) => update(() => _ommingCycleSeconds = v),
+          onMantraChanged: (m) => update(() => _mantra = m),
+          onAtmosphereChanged: (a) => update(() => _atmosphere = a),
+          onAirMixChanged: (v) => update(() {
+            _airMix = v;
+            if (v > 0.05) _savedAirMix = v;
+          }),
+          onInstrumentChanged: (inst) {
+            update(() => _instrument = inst);
+            if (inst != NeomInstrumentType.none && _engine.isPlaying) {
+              _engine.soundscape.triggerInstrument(inst);
             }
-
-            final note = MusicalNoteHelper.fromFrequency(_carrierHz);
-            final tabs = [
-              (isEs ? 'Omming' : 'Omming', Icons.record_voice_over_rounded, glow),
-              (isEs ? 'Ambiente' : 'Ambience', Icons.air_rounded, Colors.cyanAccent),
-              (isEs ? 'Sonido' : 'Sound', Icons.music_note_rounded, secondary),
-              (isEs ? 'Paneo' : 'Pan', Icons.surround_sound_rounded, const Color(0xFF64FFDA)),
-              ('Hz', Icons.waves_rounded, primary),
-            ];
-
-            return _compactSheetShell(
-              ctx,
-              maxHeightFraction: 0.54,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.auto_fix_high_rounded, color: glow, size: 19),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        isEs ? 'Adapta tu experiencia' : 'Customize your sanctuary',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    TextButton.icon(
-                      onPressed: () {
-                        Navigator.of(ctx).pop();
-                        _openInChamber();
-                      },
-                      style: TextButton.styleFrom(
-                        foregroundColor: glow,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      icon: const Icon(Icons.graphic_eq, size: 15),
-                      label: Text(
-                        isEs ? 'Cámara' : 'Chamber',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-
-                // 4 compact tabs — eliminates long vertical scroll completely
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: List.generate(tabs.length, (i) {
-                      final (lbl, ico, col) = tabs[i];
-                      final sel = activeTab == i;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                          avatar: Icon(
-                            ico,
-                            size: 14,
-                            color: sel ? Colors.white : col,
-                          ),
-                          label: Text(lbl, style: const TextStyle(fontSize: 11.5)),
-                          selected: sel,
-                          selectedColor: col.withValues(alpha: 0.32),
-                          backgroundColor: Colors.white10,
-                          labelStyle: TextStyle(
-                            color: sel ? Colors.white : Colors.white70,
-                            fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
-                          ),
-                          visualDensity: VisualDensity.compact,
-                          onSelected: (_) => setSheetState(() => activeTab = i),
-                        ),
-                      );
-                    }),
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                if (activeTab == 0) ...[
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: NeomMantraVoice.values.map((m) {
-                      final selected = _mantra == m;
-                      return ChoiceChip(
-                        label: Text(
-                          m == NeomMantraVoice.none
-                              ? (isEs ? 'Silencio' : 'Off')
-                              : '${m.glyph} ${m.label}',
-                          style: const TextStyle(fontSize: 11.5),
-                        ),
-                        selected: selected,
-                        selectedColor: glow.withValues(alpha: 0.30),
-                        backgroundColor: Colors.white10,
-                        visualDensity: VisualDensity.compact,
-                        labelStyle: TextStyle(
-                          color: selected ? Colors.white : Colors.white70,
-                        ),
-                        onSelected: (_) => update(() => _mantra = m),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 6),
-                  _sliderRow(
-                    label: isEs ? 'Presencia vocal' : 'Voice level',
-                    valueText: '${(_ommingMix * 100).round()}%',
-                    value: _ommingMix,
-                    min: 0.0,
-                    max: 1.0,
-                    color: glow,
-                    onChanged: (v) => update(() => _ommingMix = v),
-                  ),
-                  _sliderRow(
-                    label: isEs ? 'Ritmo de canto' : 'Chant breath',
-                    valueText: '${_ommingCycleSeconds.toStringAsFixed(0)} s',
-                    value: _ommingCycleSeconds.clamp(6.0, 18.0),
-                    min: 6.0,
-                    max: 18.0,
-                    color: glow,
-                    onChanged: (v) => update(() => _ommingCycleSeconds = v),
-                  ),
-                ] else if (activeTab == 1) ...[
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: NeomAtmosphereType.values.map((a) {
-                      final selected = _atmosphere == a;
-                      return ChoiceChip(
-                        label: Text(
-                          a.label(locale),
-                          style: const TextStyle(fontSize: 11.5),
-                        ),
-                        selected: selected,
-                        selectedColor: Colors.cyanAccent.withValues(alpha: 0.25),
-                        backgroundColor: Colors.white10,
-                        visualDensity: VisualDensity.compact,
-                        labelStyle: TextStyle(
-                          color: selected ? Colors.white : Colors.white70,
-                        ),
-                        onSelected: (_) => update(() => _atmosphere = a),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 8),
-                  _sliderRow(
-                    label: isEs ? 'Intensidad' : 'Intensity',
-                    valueText: '${(_airMix * 100).round()}%',
-                    value: _airMix,
-                    min: 0.0,
-                    max: 1.0,
-                    color: Colors.cyanAccent,
-                    onChanged: (v) => update(() => _airMix = v),
-                  ),
-                  _sliderRow(
-                    label: isEs ? 'Volumen general' : 'Master volume',
-                    valueText: '${(_masterVolume * 100).round()}%',
-                    value: _masterVolume,
-                    min: 0.1,
-                    max: 1.0,
-                    color: Colors.white,
-                    onChanged: (v) => update(() => _masterVolume = v),
-                  ),
-                ] else if (activeTab == 2) ...[
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: NeomInstrumentType.values.map((inst) {
-                      final selected = _instrument == inst;
-                      return ChoiceChip(
-                        label: Text(
-                          inst.label(locale),
-                          style: const TextStyle(fontSize: 11.5),
-                        ),
-                        selected: selected,
-                        selectedColor: secondary.withValues(alpha: 0.28),
-                        backgroundColor: Colors.white10,
-                        visualDensity: VisualDensity.compact,
-                        labelStyle: TextStyle(
-                          color: selected ? Colors.white : Colors.white70,
-                        ),
-                        onSelected: (_) {
-                          update(() => _instrument = inst);
-                          if (inst != NeomInstrumentType.none &&
-                              _engine.isPlaying) {
-                            _engine.soundscape.triggerInstrument(inst);
-                          }
-                        },
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 6),
-                  _sliderRow(
-                    label: isEs ? 'Volumen' : 'Level',
-                    valueText: '${(_instrumentMix * 100).round()}%',
-                    value: _instrumentMix,
-                    min: 0.0,
-                    max: 1.0,
-                    color: secondary,
-                    onChanged: (v) => update(() => _instrumentMix = v),
-                  ),
-                  _sliderRow(
-                    label: isEs ? 'Intervalo' : 'Spacing',
-                    valueText: '${_instrumentIntervalSeconds.round()} s',
-                    value: _instrumentIntervalSeconds.clamp(6.0, 30.0),
-                    min: 6.0,
-                    max: 30.0,
-                    color: secondary,
-                    onChanged: (v) =>
-                        update(() => _instrumentIntervalSeconds = v),
-                  ),
-                  const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        if (_instrument != NeomInstrumentType.none) {
-                          _engine.soundscape.triggerInstrument(_instrument);
-                        }
-                      },
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: secondary,
-                        side: BorderSide(color: secondary.withValues(alpha: 0.55)),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      icon: const Icon(Icons.notifications_active_rounded, size: 16),
-                      label: Text(isEs ? 'Escuchar ahora' : 'Play now'),
-                    ),
-                  ),
-                ] else if (activeTab == 3) ...[
-                  // Animated spatial panning indicator + Cámara Neom suggested panning & breathing
-                  _buildAnimatedPanningBar(glow, isEs),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      (NeomSpatialMode.orbit, isEs ? 'Órbita 360°' : '360° Orbit'),
-                      (NeomSpatialMode.softPan, isEs ? 'Suave' : 'Soft Pan'),
-                      (NeomSpatialMode.crossfade, isEs ? 'Progresivo' : 'Progressive'),
-                      (NeomSpatialMode.centered, isEs ? 'Centrado' : 'Centered'),
-                    ].map((entry) {
-                      final selected = _spatialMode == entry.$1;
-                      final isSuggested = _preset.suggestedSpatialMode == entry.$1;
-                      return ChoiceChip(
-                        label: Text(
-                          isSuggested ? '${entry.$2} ★' : entry.$2,
-                          style: const TextStyle(fontSize: 11),
-                        ),
-                        selected: selected,
-                        selectedColor: const Color(0xFF64FFDA).withValues(alpha: 0.26),
-                        backgroundColor: Colors.white10,
-                        visualDensity: VisualDensity.compact,
-                        labelStyle: TextStyle(
-                          color: selected ? Colors.white : Colors.white70,
-                        ),
-                        onSelected: (_) => update(() => _spatialMode = entry.$1),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 4),
-                  _sliderRow(
-                    label: isEs ? 'Paneo espacial' : 'Spatial depth',
-                    valueText: '${(_spatialIntensity * 100).round()}%',
-                    value: _spatialIntensity,
-                    min: 0.0,
-                    max: 1.0,
-                    color: const Color(0xFF64FFDA),
-                    onChanged: (v) => update(() => _spatialIntensity = v),
-                  ),
-                  if (_spatialMode == NeomSpatialMode.orbit)
-                    _sliderRow(
-                      label: isEs ? 'Velocidad órbita' : 'Orbit speed',
-                      valueText: '${_orbitSpeed.toStringAsFixed(2)} Hz',
-                      value: _orbitSpeed.clamp(0.04, 0.35),
-                      min: 0.04,
-                      max: 0.35,
-                      color: const Color(0xFF64FFDA),
-                      onChanged: (v) => update(() => _orbitSpeed = v),
-                    ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          isEs
-                              ? 'Respiración guiada (${_breathRpm.toStringAsFixed(1)} resp/min)'
-                              : 'Guided breath (${_breathRpm.toStringAsFixed(1)} bpm)',
-                          style: const TextStyle(color: Colors.white70, fontSize: 12),
-                        ),
-                      ),
-                      Transform.scale(
-                        scale: 0.84,
-                        child: Switch.adaptive(
-                          activeThumbColor: glow,
-                          value: _breathEnabled,
-                          onChanged: (v) => update(() => _breathEnabled = v),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_breathEnabled)
-                    _sliderRow(
-                      label: isEs ? 'Ritmo resp.' : 'Breath rate',
-                      valueText: '${_breathRpm.toStringAsFixed(1)}/m',
-                      value: _breathRpm.clamp(3.5, 8.0),
-                      min: 3.5,
-                      max: 8.0,
-                      color: glow,
-                      onChanged: (v) => update(() => _breathRpm = v),
-                    ),
-                  if (_visualMode != NeomAmbientVisualMode.mandala &&
-                      _visualMode != NeomAmbientVisualMode.spatial3d)
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            isEs ? 'Aura mandala sobre visual' : 'Mandala aura overlay',
-                            style: const TextStyle(color: Colors.white60, fontSize: 11.5),
-                          ),
-                        ),
-                        Transform.scale(
-                          scale: 0.84,
-                          child: Switch.adaptive(
-                            activeThumbColor: glow,
-                            value: _overlayMandalaAura,
-                            onChanged: (v) => update(() => _overlayMandalaAura = v),
-                          ),
-                        ),
-                      ],
-                    ),
-                ] else ...[
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          isEs
-                              ? 'Sugerida: ${_preset.carrierHz.toStringAsFixed(1)} Hz · Δ ${_preset.binauralBeatHz.toStringAsFixed(1)} Hz'
-                              : 'Suggested: ${_preset.carrierHz.toStringAsFixed(1)} Hz · Δ ${_preset.binauralBeatHz.toStringAsFixed(1)} Hz',
-                          style: TextStyle(
-                            color: glow.withValues(alpha: 0.9),
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => update(() {
-                          _carrierHz = _preset.carrierHz;
-                          _binauralBeatHz = _preset.binauralBeatHz;
-                          _spatialMode = _preset.suggestedSpatialMode;
-                          _spatialIntensity = _preset.suggestedSpatialIntensity;
-                          _orbitSpeed = _preset.suggestedOrbitSpeed;
-                          _breathRpm = _preset.suggestedBreathRpm;
-                        }),
-                        style: TextButton.styleFrom(
-                          foregroundColor: glow,
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        child: Text(
-                          isEs ? 'Aplicar sugerido' : 'Apply suggested',
-                          style: const TextStyle(fontSize: 11),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: const [
-                      (136.10, 'OM 136'),
-                      (174.0, '174'),
-                      (194.18, 'Raíz 194'),
-                      (221.23, 'Ajna 221'),
-                      (432.0, '432'),
-                      (528.0, '528'),
-                    ].map((entry) {
-                      final selected = (_carrierHz - entry.$1).abs() < 0.8;
-                      return ChoiceChip(
-                        label: Text(entry.$2, style: const TextStyle(fontSize: 11)),
-                        selected: selected,
-                        selectedColor: primary.withValues(alpha: 0.36),
-                        backgroundColor: Colors.white10,
-                        visualDensity: VisualDensity.compact,
-                        labelStyle: TextStyle(
-                          color: selected ? Colors.white : Colors.white70,
-                        ),
-                        onSelected: (_) => update(() => _carrierHz = entry.$1),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 6),
-                  _sliderRow(
-                    label: isEs ? 'Tono de fondo' : 'Background tone',
-                    valueText: '${(_droneMix * 100).round()}%',
-                    value: _droneMix,
-                    min: 0.0,
-                    max: 1.0,
-                    color: primary,
-                    onChanged: (v) => update(() => _droneMix = v),
-                  ),
-                  _sliderRow(
-                    label: isEs
-                        ? 'Frecuencia${note != null ? ' (${note.label})' : ''}'
-                        : 'Carrier${note != null ? ' (${note.label})' : ''}',
-                    valueText: '${_carrierHz.toStringAsFixed(0)} Hz',
-                    value: _carrierHz.clamp(60.0, 600.0),
-                    min: 60.0,
-                    max: 600.0,
-                    color: glow,
-                    onChanged: (v) => update(() => _carrierHz = v),
-                  ),
-                  _sliderRow(
-                    label: isEs ? 'Pulso binaural (Δ)' : 'Binaural beat (Δ)',
-                    valueText: '${_binauralBeatHz.toStringAsFixed(1)} Hz',
-                    value: _binauralBeatHz.clamp(0.0, 40.0),
-                    min: 0.0,
-                    max: 40.0,
-                    color: glow,
-                    onChanged: (v) => update(() => _binauralBeatHz = v),
-                  ),
-                ],
-              ],
-            );
           },
+          onInstrumentMixChanged: (v) => update(() {
+            _instrumentMix = v;
+            if (v > 0.05) _savedInstrumentMix = v;
+          }),
+          onInstrumentIntervalChanged: (v) =>
+              update(() => _instrumentIntervalSeconds = v),
+          onTriggerInstrument: () {
+            final target = _instrument == NeomInstrumentType.none
+                ? NeomInstrumentType.tibetanGong
+                : _instrument;
+            if (!_engine.isPlaying) {
+              unawaited(_startPlayback());
+            }
+            _engine.soundscape.triggerInstrument(target);
+          },
+          onSpatialModeChanged: (m) => update(() => _spatialMode = m),
+          onSpatialIntensityChanged: (v) => update(() => _spatialIntensity = v),
+          onOrbitSpeedChanged: (v) => update(() => _orbitSpeed = v),
+          onBreathEnabledChanged: (v) => update(() => _breathEnabled = v),
+          onBreathRpmChanged: (v) => update(() => _breathRpm = v),
+          onOverlayMandalaAuraChanged: (v) =>
+              update(() => _overlayMandalaAura = v),
+          onApplySuggested: () => update(() {
+            _carrierHz = _preset.carrierHz;
+            _binauralBeatHz = _preset.binauralBeatHz;
+            _spatialMode = _preset.suggestedSpatialMode;
+            _spatialIntensity = _preset.suggestedSpatialIntensity;
+            _orbitSpeed = _preset.suggestedOrbitSpeed;
+            _breathRpm = _preset.suggestedBreathRpm;
+          }),
+          onOpenInChamber: _openInChamber,
         );
       },
-    );
-  }
-
-  Widget _buildAnimatedPanningBar(Color glow, bool isEs) {
-    final panPos = _spatialMode == NeomSpatialMode.centered
-        ? 0.0
-        : (math.sin(_timeSeconds * _orbitSpeed * 2 * math.pi) *
-                _spatialIntensity)
-            .clamp(-1.0, 1.0);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white12),
-      ),
-      child: Row(
-        children: [
-          const Text(
-            'L',
-            style: TextStyle(
-              color: Colors.cyanAccent,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (_, c) {
-                final w = c.maxWidth;
-                final x = ((panPos + 1.0) * 0.5 * (w - 14)).clamp(0.0, w - 14);
-                return SizedBox(
-                  height: 14,
-                  child: Stack(
-                    alignment: Alignment.centerLeft,
-                    children: [
-                      Container(
-                        height: 3,
-                        decoration: BoxDecoration(
-                          color: Colors.white12,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                      Positioned(
-                        left: x,
-                        child: Container(
-                          width: 14,
-                          height: 14,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: glow,
-                            boxShadow: [
-                              BoxShadow(
-                                color: glow.withValues(alpha: 0.65),
-                                blurRadius: 8,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(width: 8),
-          const Text(
-            'R',
-            style: TextStyle(
-              color: Colors.amberAccent,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -1847,8 +1515,8 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                           ),
                           Text(
                             isEs
-                                ? 'Mide tu tiempo real de canto OM sin alterar ${_carrierHz.toStringAsFixed(1)} Hz'
-                                : 'Tracks live OM chanting time without altering ${_carrierHz.toStringAsFixed(1)} Hz',
+                                ? 'Se mide al iniciar sin alterar ${_carrierHz.toStringAsFixed(1)} Hz · si no cantas OM se descarta'
+                                : 'Auto-measured on start without altering ${_carrierHz.toStringAsFixed(1)} Hz · discarded if silent',
                             style: const TextStyle(
                               color: Colors.white54,
                               fontSize: 11.5,

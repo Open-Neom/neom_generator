@@ -33,6 +33,7 @@ import '../widgets/camara_neom_tutorial.dart';
 import '../widgets/chamber_controls.dart';
 import '../widgets/chamber_practice_tools.dart';
 import '../widgets/chamber_propiarmonia_and_experiences_bar.dart';
+import '../widgets/chamber_settings_sheet.dart';
 import '../widgets/generator_widgets.dart';
 import '../widgets/oscilloscope_note_badge.dart';
 import '../widgets/signal_paint.dart';
@@ -123,35 +124,17 @@ class NeomGeneratorWebPage extends StatelessWidget {
                   ),
           ),
           const SizedBox(width: 4),
-          Obx(
-            () => controller.focusMode.value
-                ? const SizedBox.shrink()
-                : IconButton(
-                    onPressed: () => controller.showCircuitWave.toggle(),
-                    icon: Icon(
-                      Icons.cable,
-                      color: controller.showCircuitWave.value
-                          ? AppColor.bondiBlue
-                          : Colors.white24,
-                      size: 20,
-                    ),
-                    tooltip: 'Circuit Wave',
-                  ),
-          ),
-          Obx(
-            () => controller.focusMode.value
-                ? const SizedBox.shrink()
-                : IconButton(
-                    onPressed: () => controller.showPerimeterWave.toggle(),
-                    icon: Icon(
-                      Icons.waves,
-                      color: controller.showPerimeterWave.value
-                          ? Colors.purpleAccent
-                          : Colors.white24,
-                      size: 20,
-                    ),
-                    tooltip: 'Perimeter Wave',
-                  ),
+          IconButton(
+            key: const ValueKey('chamber-web-settings-button'),
+            onPressed: () => showChamberSettingsSheet(context, controller),
+            icon: const Icon(
+              Icons.tune_rounded,
+              color: Colors.white70,
+              size: 21,
+            ),
+            tooltip: (Sint.locale?.languageCode ?? 'es') == 'es'
+                ? 'Ajustes'
+                : 'Settings',
           ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
@@ -415,7 +398,22 @@ class NeomGeneratorWebPage extends StatelessWidget {
                 saveError: controller.recordingSaveError.value,
                 onRetrySave: controller.retryPendingRecordings,
               ),
-              Center(child: _buildCircularSliders(context, size: dialSize)),
+              SizedBox(
+                width: double.infinity,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    _buildCircularSliders(context, size: dialSize),
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: ChamberDialFullscreenButton(
+                        controller: controller,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 8),
               _buildFrequencyDisplays(context),
               _buildMicWaveform(),

@@ -43,6 +43,12 @@ class NeomPropiarmoniaSnapshot {
       ? (totalOmmingSeconds / sessionSeconds).clamp(0.0, 1.0)
       : 0.0;
 
+  /// True when meaningful sustained OM chanting occurred (`>= 1s` or at least
+  /// one full phrase). When false, session Omming telemetry is discarded so
+  /// silent sessions are never cluttered with zero Omming records.
+  bool get hasOmmingActivity =>
+      totalOmmingSeconds >= 1.0 || ommingPhraseCount > 0;
+
   int get ommingPercent => (ommingRatio * 100).round();
 
   String get formattedOmmingTime => formatSeconds(totalOmmingSeconds);

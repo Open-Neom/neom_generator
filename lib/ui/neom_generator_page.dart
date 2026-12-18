@@ -33,6 +33,7 @@ import 'widgets/camara_neom_tutorial.dart';
 import 'widgets/chamber_controls.dart';
 import 'widgets/chamber_practice_tools.dart';
 import 'widgets/chamber_propiarmonia_and_experiences_bar.dart';
+import 'widgets/chamber_settings_sheet.dart';
 import 'widgets/generator_widgets.dart';
 import 'widgets/incienso_review_modal.dart';
 import 'widgets/oscilloscope_note_badge.dart';
@@ -96,11 +97,25 @@ class NeomGeneratorPage extends StatelessWidget {
                   ),
                 ),
                 LayoutBuilder(
-                  builder: (context, constraints) => Center(
-                    child: _dial(
-                      context,
-                      controller,
-                      (constraints.maxWidth * 0.90).clamp(250.0, 380.0),
+                  builder: (context, constraints) => SizedBox(
+                    width: double.infinity,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        _dial(
+                          context,
+                          controller,
+                          (constraints.maxWidth * 0.90).clamp(250.0, 380.0),
+                        ),
+                        Positioned(
+                          top: 2,
+                          right: 2,
+                          child: ChamberDialFullscreenButton(
+                            controller: controller,
+                            compact: constraints.maxWidth < 380,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -699,6 +714,21 @@ class NeomGeneratorPage extends StatelessWidget {
                               onPressed: () => _navigateHome(controller),
                             ),
                             actions: [
+                              IconButton(
+                                key: const ValueKey(
+                                  'chamber-mobile-settings-button',
+                                ),
+                                tooltip:
+                                    (Sint.locale?.languageCode ?? 'es') == 'es'
+                                        ? 'Ajustes'
+                                        : 'Settings',
+                                icon: const Icon(
+                                  Icons.tune_rounded,
+                                  color: Colors.white70,
+                                ),
+                                onPressed: () =>
+                                    showChamberSettingsSheet(context, controller),
+                              ),
                               IconButton(
                                 tooltip: GeneratorTranslationConstants
                                     .chamberGuide
