@@ -1,6 +1,8 @@
 import 'package:neom_core/domain/model/neom/neom_neuro_state.dart';
 
 import '../../engine/neom_soundscape_engine.dart';
+import '../../ui/soundscape/neom_soundscape_visual_registry.dart';
+import '../../utils/enums/neom_spatial_mode.dart';
 
 /// Visual archetype rendered in real time behind the central glowing mandala.
 enum NeomVortexStyle {
@@ -70,13 +72,22 @@ class NeomSoundscapePreset {
   final double instrumentMix;
   final double instrumentIntervalSeconds;
 
-  // ─── Live Cosmic Mandala Visual Configuration ───
+  // ─── Live Cosmic Mandala & Spatial 3D Visual Configuration ───
   final int primaryColorValue;
   final int secondaryColorValue;
   final int glowColorValue;
   final int petalCount;
   final NeomVortexStyle visualStyle;
   final String centerGlyph;
+
+  // ─── Suggested Cámara Neom Dynamics (Animated Panning, Breath & Ambient) ───
+  final NeomSpatialMode suggestedSpatialMode;
+  final double suggestedSpatialIntensity;
+  final double suggestedOrbitSpeed;
+  final double suggestedBreathRpm;
+  final double suggestedBreathDepth;
+  final bool suggestedBreathEnabled;
+  final NeomAmbientVisualMode suggestedVisualMode;
 
   const NeomSoundscapePreset({
     required this.id,
@@ -102,6 +113,13 @@ class NeomSoundscapePreset {
     this.petalCount = 12,
     this.visualStyle = NeomVortexStyle.lotusChakra,
     this.centerGlyph = 'ॐ',
+    this.suggestedSpatialMode = NeomSpatialMode.orbit,
+    this.suggestedSpatialIntensity = 0.42,
+    this.suggestedOrbitSpeed = 0.12,
+    this.suggestedBreathRpm = 5.5,
+    this.suggestedBreathDepth = 0.42,
+    this.suggestedBreathEnabled = false,
+    this.suggestedVisualMode = NeomAmbientVisualMode.spatial3d,
     this.suggestedMinutes = 30,
     this.isPro = false,
   });

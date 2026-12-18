@@ -5,14 +5,17 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neom_generator/data/neom_soundscape_catalog.dart';
+import 'package:neom_generator/domain/models/incienso_session.dart';
 import 'package:neom_generator/engine/audio/neom_audio_file_saver_stub.dart';
 import 'package:neom_generator/engine/audio/neom_pcm_backend.dart';
+import 'package:neom_generator/engine/audio/neom_propiarmonia_tracker.dart';
 import 'package:neom_generator/engine/audio/neom_soundscape_exporter.dart';
 import 'package:neom_generator/engine/audio/neom_wav_sample_loader.dart';
 import 'package:neom_generator/engine/neom_sine_engine.dart';
 import 'package:neom_generator/engine/neom_soundscape_engine.dart';
 import 'package:neom_generator/ui/soundscape/neom_soundscape_catalog_page.dart';
 import 'package:neom_generator/ui/soundscape/neom_soundscape_player_page.dart';
+import 'package:neom_generator/ui/soundscape/neom_soundscape_visual_registry.dart';
 import 'package:sint/sint.dart';
 
 class _NoopPcmBackend implements NeomPcmBackend {
@@ -442,6 +445,153 @@ void main() {
         cancelToken: token,
       );
       expect(result, isNull);
+    });
+  });
+
+  group('Propiarmonía Omming Tracker & Ambient Visual Registry', () {
+    test('detects sustained OM vocal chanting and rejects white noise without changing frequency', () {
+      final analyzer = NeomPropiarmoniaAnalyzer();
+      const sr = 22050;
+      const chunkLen = 1102; // ~50 ms
+      const targetCarrierHz = 272.2; // 1 octave above 136.1 Hz OM
+
+      // 1. Feed 1.5s of white noise -> must NOT count as Omming
+      final rng = Random(7);
+      for (int c = 0; c < 30; c++) {
+        final noise = Float32List(chunkLen);
+        for (int i = 0; i < chunkLen; i++) {
+          noise[i] = (rng.nextDouble() * 2 - 1) * 0.12;
+        }
+        analyzer.processFloatSamples(
+          noise,
+          sampleRate: sr,
+          targetCarrierHz: targetCarrierHz,
+        );
+      }
+      expect(analyzer.buildSnapshot(isTracking: true).totalOmmingSeconds, equals(0.0));
+
+      // 2. Feed 2.0s of sustained 136.1 Hz vocal OM (with warm 2nd harmonic)
+      int sampleIdx = 0;
+      for (int c = 0; c < 40; c++) {
+        final voice = Float32List(chunkLen);
+        for (int i = 0; i < chunkLen; i++) {
+          final t = sampleIdx++ / sr;
+          voice[i] =
+              0.24 * sin(2 * pi * 136.1 * t) + 0.08 * sin(2 * pi * 272.2 * t);
+        }
+        analyzer.processFloatSamples(
+          voice,
+          sampleRate: sr,
+          targetCarrierHz: targetCarrierHz,
+        );
+      }
+
+      final active = analyzer.buildSnapshot(isTracking: true);
+      expect(active.isOmmingNow, isTrue);
+      expect(active.totalOmmingSeconds, greaterThan(1.5));
+      expect(active.ommingPhraseCount, equals(1));
+      expect(active.longestOmmingSeconds, greaterThan(1.5));
+      expect(active.harmonicResonance, greaterThan(0.85));
+      expect(active.ommingRatio, greaterThan(0.40));
+    });
+
+    test('InciensoSession persists Propiarmonía Omming fields with safe defaults', () {
+      final start = DateTime(2026, 12, 18, 12, 0, 0);
+      final session = InciensoSession(
+        id: 'prop-1',
+        inciensoId: 'soundscape-third-eye-om',
+        startedAt: start,
+        endedAt: start.add(const Duration(minutes: 10)),
+        suggestedDuration: const Duration(minutes: 10),
+        ommingSeconds: 240.0,
+        ommingPhraseCount: 18,
+        longestOmmingSeconds: 16.5,
+        ommingHarmonicScore: 0.91,
+      );
+      expect(session.ommingRatio, closeTo(0.40, 1e-6));
+
+      final roundTrip = InciensoSession.fromJson(session.toJson());
+      expect(roundTrip.ommingSeconds, closeTo(240.0, 1e-6));
+      expect(roundTrip.ommingPhraseCount, 18);
+      expect(roundTrip.longestOmmingSeconds, closeTo(16.5, 1e-6));
+      expect(roundTrip.ommingHarmonicScore, closeTo(0.91, 1e-6));
+
+      // Legacy JSON without Omming fields defaults cleanly to 0
+      final legacyJson = session.toJson()
+        ..remove('ommingSeconds')
+        ..remove('ommingPhraseCount')
+        ..remove('longestOmmingSeconds')
+        ..remove('ommingHarmonicScore');
+      final legacy = InciensoSession.fromJson(legacyJson);
+      expect(legacy.ommingSeconds, 0.0);
+      expect(legacy.ommingPhraseCount, 0);
+    });
+
+    testWidgets('Sanctuary shows Ambient Visual switcher, Panning tab, and Propiarmonía dock cleanly', (
+      tester,
+    ) async {
+      Sint.locale = const Locale('es');
+      NeomSoundscapeVisualRegistry.registeredModes = const {
+        NeomAmbientVisualMode.spatial3d,
+        NeomAmbientVisualMode.mandala,
+        NeomAmbientVisualMode.fractal,
+        NeomAmbientVisualMode.cymatics,
+      };
+      NeomSoundscapeVisualRegistry.ambientBuilder = (_, st) =>
+          ColoredBox(key: ValueKey('injected-${st.mode.name}'), color: Colors.black);
+      addTearDown(() {
+        Sint.locale = null;
+        NeomSoundscapeVisualRegistry.ambientBuilder = null;
+        NeomSoundscapeVisualRegistry.registeredModes = const {
+          NeomAmbientVisualMode.mandala,
+        };
+      });
+
+      await tester.pumpWidget(
+        SintMaterialApp(
+          theme: ThemeData.dark(),
+          home: const NeomSoundscapePlayerPage(
+            initialPreset: NeomSoundscapeCatalog.thirdEyeOm,
+            autoStart: false,
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // Direct Ambient Visual Switcher pills visible right inside the Sanctuary
+      expect(find.byKey(const ValueKey('ambient-mode-spatial3d')), findsOneWidget);
+      expect(find.byKey(const ValueKey('ambient-mode-fractal')), findsOneWidget);
+      expect(find.byKey(const ValueKey('ambient-mode-cymatics')), findsOneWidget);
+      expect(find.byKey(const ValueKey('injected-spatial3d')), findsOneWidget);
+
+      // Tap Cymatics ambient mode pill
+      await tester.tap(find.byKey(const ValueKey('ambient-mode-cymatics')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('injected-cymatics')), findsOneWidget);
+
+      // Open compact Propiarmonía Omming dock
+      await tester.tap(find.byKey(const ValueKey('soundscape-propiarmonia-pill')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Propiarmonía · Práctica de Omming'), findsOneWidget);
+      expect(find.byKey(const ValueKey('propiarmonia-toggle-btn')), findsOneWidget);
+      Navigator.of(tester.element(find.text('Propiarmonía · Práctica de Omming'))).pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // Open Adapta dock and tap Paneo tab
+      await tester.tap(find.byKey(const ValueKey('soundscape-mixer-button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.ensureVisible(find.text('Paneo'));
+      await tester.pump();
+      await tester.tap(find.text('Paneo'));
+      await tester.pump();
+      expect(find.text('Paneo espacial'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
   });
 }

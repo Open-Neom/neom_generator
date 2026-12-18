@@ -32,6 +32,7 @@ import '../panels/neom_spatial_control_panel.dart';
 import '../widgets/camara_neom_tutorial.dart';
 import '../widgets/chamber_controls.dart';
 import '../widgets/chamber_practice_tools.dart';
+import '../widgets/chamber_propiarmonia_and_experiences_bar.dart';
 import '../widgets/generator_widgets.dart';
 import '../widgets/oscilloscope_note_badge.dart';
 import '../widgets/signal_paint.dart';
@@ -152,10 +153,34 @@ class NeomGeneratorWebPage extends StatelessWidget {
                     tooltip: 'Perimeter Wave',
                   ),
           ),
-          IconButton(
-            onPressed: () => Sint.toNamed(AppRouteConstants.chamberExperiences),
-            icon: const Icon(Icons.auto_awesome, color: Colors.amber, size: 22),
-            tooltip: GeneratorTranslationConstants.experiences.tr,
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+            child: OutlinedButton.icon(
+              key: const ValueKey('chamber-web-experiences-cta'),
+              onPressed: () =>
+                  Sint.toNamed(AppRouteConstants.chamberExperiences),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.amberAccent,
+                backgroundColor: Colors.amberAccent.withValues(alpha: 0.12),
+                side: BorderSide(
+                  color: Colors.amberAccent.withValues(alpha: 0.55),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                visualDensity: VisualDensity.compact,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                ),
+              ),
+              icon: const Icon(Icons.auto_awesome, color: Colors.amberAccent, size: 16),
+              label: Text(
+                GeneratorTranslationConstants.experiences.tr,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
           ),
           if (controller.userServiceImpl != null) ...[
             IconButton(
@@ -410,6 +435,9 @@ class NeomGeneratorWebPage extends StatelessWidget {
               const SizedBox(height: 8),
               _buildFreqBeatSliders(),
               _buildOctaveSelector(),
+              const SizedBox(height: 6),
+              ChamberPropiarmoniaBar(controller: controller),
+              ChamberExperiencesSpotlight(controller: controller),
               const SizedBox(height: 6),
               Wrap(
                 key: const ValueKey('chamber-web-primary-actions'),

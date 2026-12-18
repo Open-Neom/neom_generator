@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -9,11 +10,15 @@ import '../../data/neom_soundscape_catalog.dart';
 import '../../domain/models/neom_soundscape_preset.dart';
 import '../../engine/audio/neom_audio_file_saver.dart';
 import '../../engine/audio/neom_loop_recorder.dart';
+import '../../engine/audio/neom_propiarmonia_tracker.dart';
 import '../../engine/audio/neom_soundscape_exporter.dart';
+import '../../engine/neom_breath_engine.dart';
 import '../../engine/neom_sine_engine.dart';
 import '../../engine/neom_soundscape_engine.dart';
+import '../../utils/enums/neom_spatial_mode.dart';
 import '../../utils/musical_note_helper.dart';
 import 'neom_mandala_vortex_painter.dart';
+import 'neom_soundscape_visual_registry.dart';
 
 /// Fullscreen sensory sanctuary player for Cyberneom's real-time hybrid
 /// Mantras & Soundscapes (Binaural Drone + Vocal Formant Omming + Atmosphere +
@@ -24,11 +29,13 @@ import 'neom_mandala_vortex_painter.dart';
 /// to tune every sound layer and exact Hz to their taste.
 class NeomSoundscapePlayerPage extends StatefulWidget {
   final NeomSoundscapePreset? initialPreset;
+  final NeomAmbientVisualMode? initialVisualMode;
   final bool autoStart;
 
   const NeomSoundscapePlayerPage({
     super.key,
     this.initialPreset,
+    this.initialVisualMode,
     this.autoStart = true,
   });
 
@@ -70,6 +77,21 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
   double _savedAirMix = 0.35;
   double _savedInstrumentMix = 0.55;
 
+  // Animated Cámara Neom spatial panning & guided breathing suggestions
+  late NeomSpatialMode _spatialMode;
+  late double _spatialIntensity;
+  late double _orbitSpeed;
+  late bool _breathEnabled;
+  late double _breathRpm;
+  late double _breathDepth;
+
+  // Live Ambient Visual Mode (3D Space / Mandala / Fractals / Cymatics / NeuroMandala)
+  late NeomAmbientVisualMode _visualMode;
+  bool _visualModePinnedByUser = false;
+  bool _overlayMandalaAura = true;
+  double _userOrbitYaw = 0.0;
+  double _userOrbitPitch = 0.0;
+
   // Session timer (0 = infinite)
   int _timerMinutes = 0;
   int _elapsedSeconds = 0;
@@ -83,10 +105,17 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
   String? _looperError;
   VoidCallback? _refreshLooperSheet;
 
+  // Propiarmonía live Omming practice tracker (never changes root frequency)
+  final NeomPropiarmoniaTracker _propiarmoniaTracker = NeomPropiarmoniaTracker();
+  NeomPropiarmoniaSnapshot _propiarmonia = const NeomPropiarmoniaSnapshot();
+  String? _propiarmoniaError;
+  VoidCallback? _refreshPropiarmoniaSheet;
+
   @override
   void initState() {
     super.initState();
     _preset = _resolveInitialPreset();
+    _visualMode = _resolveInitialVisualMode(_preset);
     _loadPresetIntoState(_preset, resetEngine: true);
     unawaited(_engine.soundscape.ensureDefaultAssetsLoaded().then((_) {
       if (mounted) setState(() {});
@@ -120,11 +149,45 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
       unawaited(_finishLoopRecording());
     };
 
+    _propiarmoniaTracker.onUpdate = (snap) {
+      _propiarmonia = snap;
+      _refreshPropiarmoniaSheet?.call();
+      if (mounted) setState(() {});
+    };
+
     if (widget.autoStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_startPlayback());
       });
     }
+  }
+
+  NeomAmbientVisualMode _resolveInitialVisualMode(NeomSoundscapePreset preset) {
+    NeomAmbientVisualMode? requested = widget.initialVisualMode;
+    if (requested == null && Sint.arguments is Map) {
+      final raw = (Sint.arguments as Map)['visualMode'];
+      if (raw is NeomAmbientVisualMode) {
+        requested = raw;
+      } else if (raw is String) {
+        for (final mode in NeomAmbientVisualMode.values) {
+          if (mode.name == raw) {
+            requested = mode;
+            break;
+          }
+        }
+      }
+    }
+    if (requested != null) {
+      _visualModePinnedByUser = true;
+      if (NeomSoundscapeVisualRegistry.supports(requested)) return requested;
+    }
+    if (NeomSoundscapeVisualRegistry.supports(preset.suggestedVisualMode)) {
+      return preset.suggestedVisualMode;
+    }
+    if (NeomSoundscapeVisualRegistry.supports(NeomAmbientVisualMode.spatial3d)) {
+      return NeomAmbientVisualMode.spatial3d;
+    }
+    return NeomAmbientVisualMode.mandala;
   }
 
   NeomSoundscapePreset _resolveInitialPreset() {
@@ -170,6 +233,18 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
         preset.instrumentMix > 0.05 ? preset.instrumentMix : 0.55;
     _instrumentIntervalSeconds = preset.instrumentIntervalSeconds;
 
+    _spatialMode = preset.suggestedSpatialMode;
+    _spatialIntensity = preset.suggestedSpatialIntensity;
+    _orbitSpeed = preset.suggestedOrbitSpeed;
+    _breathEnabled = preset.suggestedBreathEnabled;
+    _breathRpm = preset.suggestedBreathRpm;
+    _breathDepth = preset.suggestedBreathDepth;
+
+    if (!_visualModePinnedByUser &&
+        NeomSoundscapeVisualRegistry.supports(preset.suggestedVisualMode)) {
+      _visualMode = preset.suggestedVisualMode;
+    }
+
     if (resetEngine) {
       _engine.soundscape.reset();
     }
@@ -181,6 +256,13 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
     _engine.frequency = _carrierHz;
     _engine.beat = _binauralBeatHz;
     _engine.volume = _masterVolume;
+    _engine.spatialMode = _spatialMode;
+    _engine.spatialIntensity = _spatialIntensity;
+    _engine.orbitSpeed = _orbitSpeed;
+    _engine.breathEngine.mode =
+        _breathEnabled ? NeomBreathMode.free : NeomBreathMode.off;
+    _engine.breathEngine.breathsPerMinute = _breathRpm;
+    _engine.breathEngine.depth = _breathDepth;
     _engine.fadeInSeconds = 1.5;
     _engine.fadeOutSeconds = 0.0;
     _engine.fadeOutEndFrame = null;
@@ -294,16 +376,45 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
     _ticker.dispose();
     _clockTimer?.cancel();
     _refreshLooperSheet = null;
+    _refreshPropiarmoniaSheet = null;
     unawaited(_loopRecorder.dispose());
+    unawaited(_propiarmoniaTracker.dispose());
     if (!_handOffToChamber) {
       unawaited(_engine.stop());
       _engine.soundscape.enabled = false;
+      _engine.breathEngine.mode = NeomBreathMode.off;
     }
     super.dispose();
   }
 
+  Future<void> _togglePropiarmoniaTracking() async {
+    _propiarmoniaError = null;
+    if (_propiarmoniaTracker.isTracking) {
+      _propiarmonia = await _propiarmoniaTracker.stop();
+      _refreshPropiarmoniaSheet?.call();
+      if (mounted) setState(() {});
+      return;
+    }
+    if (_loopRecorder.isRecording) {
+      await _finishLoopRecording();
+    }
+    try {
+      await _propiarmoniaTracker.start(
+        readTargetCarrierHz: () => _carrierHz,
+      );
+      _propiarmonia = _propiarmoniaTracker.snapshot;
+    } catch (e) {
+      _propiarmoniaError = e.toString().replaceFirst('Bad state: ', '');
+    }
+    _refreshPropiarmoniaSheet?.call();
+    if (mounted) setState(() {});
+  }
+
   Future<void> _startLoopRecording() async {
     _looperError = null;
+    if (_propiarmoniaTracker.isTracking) {
+      _propiarmonia = await _propiarmoniaTracker.stop();
+    }
     _wasPlayingBeforeRecord = _engine.isPlaying;
     if (_muteOutputWhileRecording && _engine.isPlaying) {
       await _stopPlayback();
@@ -411,33 +522,113 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
         _instrument != NeomInstrumentType.none && _instrumentMix > 0.02;
 
     final activeLoopCount = _engine.soundscape.loopTracks.length;
-    final reactiveBreath = snap.ommingLevel > snap.loopLevel
+    final synthBreath = snap.ommingLevel > snap.loopLevel
         ? snap.ommingLevel
         : snap.loopLevel;
+    final reactiveBreath = math.max(synthBreath, _propiarmonia.liveRms);
+    final availableVisualModes = NeomSoundscapeVisualRegistry.availableModes;
+    if (!NeomSoundscapeVisualRegistry.supports(_visualMode)) {
+      _visualMode = NeomAmbientVisualMode.mandala;
+    }
+
+    final visualState = NeomAmbientVisualState(
+      mode: _visualMode,
+      preset: _preset,
+      carrierHz: _carrierHz,
+      binauralBeatHz: _binauralBeatHz,
+      timeSeconds: _timeSeconds,
+      isPlaying: _isPlaying,
+      ommingLevel: _isPlaying ? reactiveBreath : 0.35,
+      userVoiceRms: _propiarmonia.liveRms,
+      isUserOmming: _propiarmonia.isOmmingNow,
+      instrumentPulse: _isPlaying ? snap.instrumentPulse : 0.0,
+      beatPhase: audioSnap.beatPhase,
+      breathValue: _breathEnabled ? _engine.breathEngine.currentValue : 0.5,
+      spatialMode: _spatialMode,
+      spatialIntensity: _spatialIntensity,
+      orbitPhase: _engine.orbitPhase,
+      atmosphere: _atmosphere,
+      airMix: _airMix,
+      instrument: _instrument,
+      mantra: _mantra,
+      loopTrackCount: activeLoopCount,
+      loopLevel: snap.loopLevel,
+      userOrbitYaw: _userOrbitYaw,
+      userOrbitPitch: _userOrbitPitch,
+    );
+
+    final injectedAmbient = _visualMode != NeomAmbientVisualMode.mandala
+        ? NeomSoundscapeVisualRegistry.ambientBuilder?.call(
+            context,
+            visualState,
+          )
+        : null;
 
     return Scaffold(
       backgroundColor: const Color(0xFF03040A),
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // ─── Live 60 FPS Cosmic Tunnel + Reactive Sacred Mandala ───
+          // ─── Live Ambient Environment: 3D Space / Mandala / Fractals / Cymatics ───
           GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => setState(() => _hudVisible = !_hudVisible),
-            child: CustomPaint(
-              painter: NeomMandalaVortexPainter(
-                timeSeconds: _timeSeconds,
-                primaryColor: primary,
-                secondaryColor: secondary,
-                glowColor: glow,
-                petalCount: _preset.petalCount,
-                style: _preset.visualStyle,
-                centerGlyph: activeGlyph,
-                ommingLevel: _isPlaying ? reactiveBreath : 0.35,
-                instrumentPulse: _isPlaying ? snap.instrumentPulse : 0.0,
-                beatPhase: audioSnap.beatPhase,
-              ),
-              size: Size.infinite,
+            onPanUpdate: _visualMode == NeomAmbientVisualMode.spatial3d
+                ? (details) {
+                    setState(() {
+                      _userOrbitYaw += details.delta.dx * 0.0085;
+                      _userOrbitPitch =
+                          (_userOrbitPitch + details.delta.dy * 0.0045)
+                              .clamp(-0.55, 0.55);
+                    });
+                  }
+                : null,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (injectedAmbient != null)
+                  injectedAmbient
+                else
+                  CustomPaint(
+                    painter: NeomMandalaVortexPainter(
+                      timeSeconds: _timeSeconds,
+                      primaryColor: primary,
+                      secondaryColor: secondary,
+                      glowColor: glow,
+                      petalCount: _preset.petalCount,
+                      style: _preset.visualStyle,
+                      centerGlyph: activeGlyph,
+                      ommingLevel: _isPlaying ? reactiveBreath : 0.35,
+                      instrumentPulse: _isPlaying ? snap.instrumentPulse : 0.0,
+                      beatPhase: audioSnap.beatPhase,
+                    ),
+                    size: Size.infinite,
+                  ),
+                if (injectedAmbient != null &&
+                    _overlayMandalaAura &&
+                    _visualMode != NeomAmbientVisualMode.spatial3d)
+                  IgnorePointer(
+                    child: Opacity(
+                      opacity: 0.34,
+                      child: CustomPaint(
+                        painter: NeomMandalaVortexPainter(
+                          timeSeconds: _timeSeconds,
+                          primaryColor: primary,
+                          secondaryColor: secondary,
+                          glowColor: glow,
+                          petalCount: _preset.petalCount,
+                          style: _preset.visualStyle,
+                          centerGlyph: activeGlyph,
+                          ommingLevel: _isPlaying ? reactiveBreath : 0.35,
+                          instrumentPulse:
+                              _isPlaying ? snap.instrumentPulse : 0.0,
+                          beatPhase: audioSnap.beatPhase,
+                        ),
+                        size: Size.infinite,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
 
@@ -511,11 +702,11 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                     ),
                     const SizedBox(height: 10),
 
-                    // Interactive one-tap sound layer toggles (no technical %)
+                    // Interactive one-tap sound layer & Propiarmonía Omming pills
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Wrap(
-                        spacing: 8,
+                        spacing: 7,
                         runSpacing: 6,
                         alignment: WrapAlignment.center,
                         children: [
@@ -549,14 +740,29 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                             color: secondary,
                             onTap: _toggleQuickInstrument,
                           ),
+                          _interactiveLayerPill(
+                            key: const ValueKey('soundscape-propiarmonia-pill'),
+                            icon: _propiarmonia.isOmmingNow
+                                ? Icons.graphic_eq_rounded
+                                : Icons.self_improvement_rounded,
+                            label: _propiarmonia.isTracking ||
+                                    _propiarmonia.totalOmmingSeconds > 0
+                                ? 'ॐ ${_propiarmonia.formattedOmmingTime} · ${_propiarmonia.ommingPercent}%'
+                                : (isEs ? 'Medir Omming' : 'Track Omming'),
+                            active: _propiarmonia.isTracking,
+                            pulsing: _propiarmonia.isOmmingNow,
+                            color: _propiarmonia.isOmmingNow
+                                ? const Color(0xFF00E676)
+                                : const Color(0xFF80CBC4),
+                            onTap: () =>
+                                _openPropiarmoniaSheet(context, locale, isEs),
+                          ),
                           if (activeLoopCount > 0 || _loopRecorder.isRecording)
                             _interactiveLayerPill(
                               icon: Icons.mic_rounded,
                               label: _loopRecorder.isRecording
                                   ? (isEs ? 'Grabando...' : 'Recording...')
-                                  : (isEs
-                                        ? 'Looper ($activeLoopCount)'
-                                        : 'Looper ($activeLoopCount)'),
+                                  : 'Looper ($activeLoopCount)',
                               active: true,
                               pulsing: _loopRecorder.isRecording ||
                                   snap.loopLevel > 0.08,
@@ -569,6 +775,40 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                         ],
                       ),
                     ),
+                    if (availableVisualModes.length > 1) ...[
+                      const SizedBox(height: 8),
+                      // Direct in-sanctuary Ambient / Experiences switcher (3D · Mandala · Fractals · Cymatics)
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (final mode in availableVisualModes)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: _interactiveLayerPill(
+                                  key: ValueKey('ambient-mode-${mode.name}'),
+                                  icon: mode.icon,
+                                  label: mode.label(locale),
+                                  active: _visualMode == mode,
+                                  pulsing: _visualMode == mode &&
+                                      mode == NeomAmbientVisualMode.spatial3d,
+                                  color: mode == NeomAmbientVisualMode.spatial3d
+                                      ? const Color(0xFF64FFDA)
+                                      : glow,
+                                  onTap: () {
+                                    setState(() {
+                                      _visualMode = mode;
+                                      _visualModePinnedByUser = true;
+                                    });
+                                  },
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -779,13 +1019,21 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(
-                            isEs
-                                ? 'Toca el mandala para modo inmersivo'
-                                : 'Tap the mandala for pure immersion',
-                            style: const TextStyle(
-                              color: Colors.white38,
-                              fontSize: 11.5,
+                          Flexible(
+                            child: Text(
+                              _visualMode == NeomAmbientVisualMode.spatial3d
+                                  ? (isEs
+                                        ? 'Arrastra 360° para explorar · Toca para ocultar'
+                                        : 'Drag 360° to orbit · Tap to hide HUD')
+                                  : (isEs
+                                        ? 'Toca el lienzo para modo inmersivo'
+                                        : 'Tap canvas for pure immersion'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white38,
+                                fontSize: 11.5,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -870,6 +1118,7 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
   }
 
   Widget _interactiveLayerPill({
+    Key? key,
     required IconData icon,
     required String label,
     required bool active,
@@ -878,6 +1127,7 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
     required VoidCallback onTap,
   }) {
     return Material(
+      key: key,
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -1015,7 +1265,7 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
     final glow = Color(_preset.glowColorValue);
     final primary = Color(_preset.primaryColorValue);
     final secondary = Color(_preset.secondaryColorValue);
-    int activeTab = 0; // 0: Omming, 1: Ambiente, 2: Instrumento, 3: Fondo/Hz
+    int activeTab = 0; // 0: Omming, 1: Ambiente, 2: Instrumento, 3: Paneo/Resp, 4: Fondo/Hz
 
     showModalBottomSheet<void>(
       context: context,
@@ -1039,8 +1289,9 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
             final tabs = [
               (isEs ? 'Omming' : 'Omming', Icons.record_voice_over_rounded, glow),
               (isEs ? 'Ambiente' : 'Ambience', Icons.air_rounded, Colors.cyanAccent),
-              (isEs ? 'Instrumento' : 'Instrument', Icons.music_note_rounded, secondary),
-              (isEs ? 'Fondo / Hz' : 'Tone / Hz', Icons.waves_rounded, primary),
+              (isEs ? 'Sonido' : 'Sound', Icons.music_note_rounded, secondary),
+              (isEs ? 'Paneo' : 'Pan', Icons.surround_sound_rounded, const Color(0xFF64FFDA)),
+              ('Hz', Icons.waves_rounded, primary),
             ];
 
             return _compactSheetShell(
@@ -1263,7 +1514,142 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                       label: Text(isEs ? 'Escuchar ahora' : 'Play now'),
                     ),
                   ),
+                ] else if (activeTab == 3) ...[
+                  // Animated spatial panning indicator + Cámara Neom suggested panning & breathing
+                  _buildAnimatedPanningBar(glow, isEs),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      (NeomSpatialMode.orbit, isEs ? 'Órbita 360°' : '360° Orbit'),
+                      (NeomSpatialMode.softPan, isEs ? 'Suave' : 'Soft Pan'),
+                      (NeomSpatialMode.crossfade, isEs ? 'Progresivo' : 'Progressive'),
+                      (NeomSpatialMode.centered, isEs ? 'Centrado' : 'Centered'),
+                    ].map((entry) {
+                      final selected = _spatialMode == entry.$1;
+                      final isSuggested = _preset.suggestedSpatialMode == entry.$1;
+                      return ChoiceChip(
+                        label: Text(
+                          isSuggested ? '${entry.$2} ★' : entry.$2,
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        selected: selected,
+                        selectedColor: const Color(0xFF64FFDA).withValues(alpha: 0.26),
+                        backgroundColor: Colors.white10,
+                        visualDensity: VisualDensity.compact,
+                        labelStyle: TextStyle(
+                          color: selected ? Colors.white : Colors.white70,
+                        ),
+                        onSelected: (_) => update(() => _spatialMode = entry.$1),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 4),
+                  _sliderRow(
+                    label: isEs ? 'Paneo espacial' : 'Spatial depth',
+                    valueText: '${(_spatialIntensity * 100).round()}%',
+                    value: _spatialIntensity,
+                    min: 0.0,
+                    max: 1.0,
+                    color: const Color(0xFF64FFDA),
+                    onChanged: (v) => update(() => _spatialIntensity = v),
+                  ),
+                  if (_spatialMode == NeomSpatialMode.orbit)
+                    _sliderRow(
+                      label: isEs ? 'Velocidad órbita' : 'Orbit speed',
+                      valueText: '${_orbitSpeed.toStringAsFixed(2)} Hz',
+                      value: _orbitSpeed.clamp(0.04, 0.35),
+                      min: 0.04,
+                      max: 0.35,
+                      color: const Color(0xFF64FFDA),
+                      onChanged: (v) => update(() => _orbitSpeed = v),
+                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          isEs
+                              ? 'Respiración guiada (${_breathRpm.toStringAsFixed(1)} resp/min)'
+                              : 'Guided breath (${_breathRpm.toStringAsFixed(1)} bpm)',
+                          style: const TextStyle(color: Colors.white70, fontSize: 12),
+                        ),
+                      ),
+                      Transform.scale(
+                        scale: 0.84,
+                        child: Switch.adaptive(
+                          activeThumbColor: glow,
+                          value: _breathEnabled,
+                          onChanged: (v) => update(() => _breathEnabled = v),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_breathEnabled)
+                    _sliderRow(
+                      label: isEs ? 'Ritmo resp.' : 'Breath rate',
+                      valueText: '${_breathRpm.toStringAsFixed(1)}/m',
+                      value: _breathRpm.clamp(3.5, 8.0),
+                      min: 3.5,
+                      max: 8.0,
+                      color: glow,
+                      onChanged: (v) => update(() => _breathRpm = v),
+                    ),
+                  if (_visualMode != NeomAmbientVisualMode.mandala &&
+                      _visualMode != NeomAmbientVisualMode.spatial3d)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            isEs ? 'Aura mandala sobre visual' : 'Mandala aura overlay',
+                            style: const TextStyle(color: Colors.white60, fontSize: 11.5),
+                          ),
+                        ),
+                        Transform.scale(
+                          scale: 0.84,
+                          child: Switch.adaptive(
+                            activeThumbColor: glow,
+                            value: _overlayMandalaAura,
+                            onChanged: (v) => update(() => _overlayMandalaAura = v),
+                          ),
+                        ),
+                      ],
+                    ),
                 ] else ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          isEs
+                              ? 'Sugerida: ${_preset.carrierHz.toStringAsFixed(1)} Hz · Δ ${_preset.binauralBeatHz.toStringAsFixed(1)} Hz'
+                              : 'Suggested: ${_preset.carrierHz.toStringAsFixed(1)} Hz · Δ ${_preset.binauralBeatHz.toStringAsFixed(1)} Hz',
+                          style: TextStyle(
+                            color: glow.withValues(alpha: 0.9),
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => update(() {
+                          _carrierHz = _preset.carrierHz;
+                          _binauralBeatHz = _preset.binauralBeatHz;
+                          _spatialMode = _preset.suggestedSpatialMode;
+                          _spatialIntensity = _preset.suggestedSpatialIntensity;
+                          _orbitSpeed = _preset.suggestedOrbitSpeed;
+                          _breathRpm = _preset.suggestedBreathRpm;
+                        }),
+                        style: TextButton.styleFrom(
+                          foregroundColor: glow,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        child: Text(
+                          isEs ? 'Aplicar sugerido' : 'Apply suggested',
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                      ),
+                    ],
+                  ),
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
@@ -1325,6 +1711,294 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
           },
         );
       },
+    );
+  }
+
+  Widget _buildAnimatedPanningBar(Color glow, bool isEs) {
+    final panPos = _spatialMode == NeomSpatialMode.centered
+        ? 0.0
+        : (math.sin(_timeSeconds * _orbitSpeed * 2 * math.pi) *
+                _spatialIntensity)
+            .clamp(-1.0, 1.0);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Row(
+        children: [
+          const Text(
+            'L',
+            style: TextStyle(
+              color: Colors.cyanAccent,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (_, c) {
+                final w = c.maxWidth;
+                final x = ((panPos + 1.0) * 0.5 * (w - 14)).clamp(0.0, w - 14);
+                return SizedBox(
+                  height: 14,
+                  child: Stack(
+                    alignment: Alignment.centerLeft,
+                    children: [
+                      Container(
+                        height: 3,
+                        decoration: BoxDecoration(
+                          color: Colors.white12,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      Positioned(
+                        left: x,
+                        child: Container(
+                          width: 14,
+                          height: 14,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: glow,
+                            boxShadow: [
+                              BoxShadow(
+                                color: glow.withValues(alpha: 0.65),
+                                blurRadius: 8,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(width: 8),
+          const Text(
+            'R',
+            style: TextStyle(
+              color: Colors.amberAccent,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  //  COMPACT PROPIARMONÍA (OMMING TRACKER WITHOUT CHANGING Hz)
+  // ═══════════════════════════════════════════════════════════
+
+  void _openPropiarmoniaSheet(BuildContext context, String locale, bool isEs) {
+    final glow = Color(_preset.glowColorValue);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      barrierColor: Colors.black.withValues(alpha: 0.25),
+      constraints: const BoxConstraints(maxWidth: 520),
+      backgroundColor: const Color(0xF20B0D1A),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            _refreshPropiarmoniaSheet = () {
+              if (ctx.mounted) setSheetState(() {});
+            };
+            final p = _propiarmonia;
+            final activeColor = p.isOmmingNow
+                ? const Color(0xFF00E676)
+                : const Color(0xFF80CBC4);
+            return _compactSheetShell(
+              ctx,
+              maxHeightFraction: 0.52,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      p.isOmmingNow
+                          ? Icons.graphic_eq_rounded
+                          : Icons.self_improvement_rounded,
+                      color: activeColor,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isEs
+                                ? 'Propiarmonía · Práctica de Omming'
+                                : 'Propiarmonía · Omming Practice',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            isEs
+                                ? 'Mide tu tiempo real de canto OM sin alterar ${_carrierHz.toStringAsFixed(1)} Hz'
+                                : 'Tracks live OM chanting time without altering ${_carrierHz.toStringAsFixed(1)} Hz',
+                            style: const TextStyle(
+                              color: Colors.white54,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    color: activeColor.withValues(alpha: p.isOmmingNow ? 0.16 : 0.08),
+                    border: Border.all(
+                      color: activeColor.withValues(alpha: p.isOmmingNow ? 0.78 : 0.30),
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.spaceEvenly,
+                        children: [
+                          _omStatChip(
+                            label: isEs ? 'Tiempo Omming' : 'Omming time',
+                            value: p.formattedOmmingTime,
+                            color: activeColor,
+                          ),
+                          _omStatChip(
+                            label: isEs ? '% de sesión' : '% of session',
+                            value: '${p.ommingPercent}%',
+                            color: glow,
+                          ),
+                          _omStatChip(
+                            label: isEs ? 'Cantos' : 'Chants',
+                            value: '${p.ommingPhraseCount}',
+                            color: Colors.amberAccent,
+                          ),
+                          _omStatChip(
+                            label: isEs ? 'Armonía vocal' : 'Vocal harmony',
+                            value: '${(p.harmonicResonance * 100).round()}%',
+                            color: Colors.cyanAccent,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              key: const ValueKey('propiarmonia-toggle-btn'),
+                              onPressed: () =>
+                                  unawaited(_togglePropiarmoniaTracking()),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: p.isTracking
+                                    ? Colors.redAccent
+                                    : activeColor,
+                                foregroundColor:
+                                    p.isTracking ? Colors.white : Colors.black,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 10),
+                              ),
+                              icon: Icon(
+                                p.isTracking
+                                    ? Icons.stop_rounded
+                                    : Icons.mic_rounded,
+                                size: 18,
+                              ),
+                              label: Text(
+                                p.isTracking
+                                    ? (isEs
+                                          ? 'Detener medición'
+                                          : 'Stop tracking')
+                                    : (isEs
+                                          ? 'Medir mi Omming ahora'
+                                          : 'Start Omming tracker'),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (p.totalOmmingSeconds > 0 || p.sessionSeconds > 0) ...[
+                            const SizedBox(width: 8),
+                            OutlinedButton(
+                              onPressed: () {
+                                _propiarmoniaTracker.resetMetrics();
+                                _propiarmonia = _propiarmoniaTracker.snapshot;
+                                setSheetState(() {});
+                                if (mounted) setState(() {});
+                              },
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white70,
+                                side: const BorderSide(color: Colors.white24),
+                              ),
+                              child: Text(isEs ? 'Reiniciar' : 'Reset'),
+                            ),
+                          ],
+                        ],
+                      ),
+                      if (_propiarmoniaError != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          _propiarmoniaError!,
+                          style: const TextStyle(
+                            color: Colors.amberAccent,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    ).whenComplete(() {
+      _refreshPropiarmoniaSheet = null;
+    });
+  }
+
+  Widget _omStatChip({
+    required String label,
+    required String value,
+    required Color color,
+  }) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          value,
+          style: TextStyle(
+            color: color,
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white54, fontSize: 10.5),
+        ),
+      ],
     );
   }
 

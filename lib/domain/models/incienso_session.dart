@@ -115,6 +115,26 @@ class InciensoSession {
   double get breathsPerMinute =>
       avgBreathCycleMs > 0 ? 60000.0 / avgBreathCycleMs : 0.0;
 
+  // ── Propiarmonía (Omming Vocal Practice) Metrics ──
+
+  /// Total seconds the practitioner actively vocalized sustained OM chanting
+  /// during the meditation (tracked without modifying the root frequency).
+  final double ommingSeconds;
+
+  /// Number of sustained OM chant phrases completed.
+  final int ommingPhraseCount;
+
+  /// Longest single sustained OM breath in seconds.
+  final double longestOmmingSeconds;
+
+  /// Mean harmonic resonance (0.0–1.0) between vocal pitch and playing Hz.
+  final double ommingHarmonicScore;
+
+  /// Fraction of session duration spent actively Omming (0.0–1.0).
+  double get ommingRatio => duration.inSeconds > 0
+      ? (ommingSeconds / duration.inSeconds).clamp(0.0, 1.0)
+      : 0.0;
+
   // ── Neuro State Tracking ──
 
   /// Most frequent neuro state during session.
@@ -208,6 +228,11 @@ class InciensoSession {
     // Breath
     this.avgBreathCycleMs = 0.0,
     this.breathCV = 0.0,
+    // Propiarmonía (Omming)
+    this.ommingSeconds = 0.0,
+    this.ommingPhraseCount = 0,
+    this.longestOmmingSeconds = 0.0,
+    this.ommingHarmonicScore = 0.0,
     // Neuro state
     this.dominantState = NeomNeuroState.neutral,
     this.stateTimeSeconds = const {},
@@ -267,6 +292,11 @@ class InciensoSession {
     // Breath
     'avgBreathCycleMs': avgBreathCycleMs,
     'breathCV': breathCV,
+    // Propiarmonía (Omming)
+    if (ommingSeconds > 0) 'ommingSeconds': ommingSeconds,
+    if (ommingPhraseCount > 0) 'ommingPhraseCount': ommingPhraseCount,
+    if (longestOmmingSeconds > 0) 'longestOmmingSeconds': longestOmmingSeconds,
+    if (ommingHarmonicScore > 0) 'ommingHarmonicScore': ommingHarmonicScore,
     // Neuro state
     'dominantState': dominantState.name,
     'stateTimeSeconds': stateTimeSeconds,
@@ -337,6 +367,14 @@ class InciensoSession {
       avgBreathCycleMs:
           (json['avgBreathCycleMs'] as num?)?.toDouble() ?? 0.0,
       breathCV: (json['breathCV'] as num?)?.toDouble() ?? 0.0,
+      // Propiarmonía (Omming)
+      ommingSeconds:
+          (json['ommingSeconds'] as num?)?.toDouble() ?? 0.0,
+      ommingPhraseCount: json['ommingPhraseCount'] as int? ?? 0,
+      longestOmmingSeconds:
+          (json['longestOmmingSeconds'] as num?)?.toDouble() ?? 0.0,
+      ommingHarmonicScore:
+          (json['ommingHarmonicScore'] as num?)?.toDouble() ?? 0.0,
       // Neuro state
       dominantState: NeomNeuroState.values.firstWhere(
         (s) => s.name == json['dominantState'],

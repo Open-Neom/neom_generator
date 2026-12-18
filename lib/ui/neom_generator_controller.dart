@@ -50,6 +50,7 @@ import '../domain/models/incienso_audio_state.dart';
 import '../domain/models/incienso_review.dart';
 import '../domain/models/incienso_session.dart';
 import '../domain/use_cases/neom_generator_service.dart';
+import '../engine/audio/neom_propiarmonia_tracker.dart';
 import '../engine/audio/neom_voice_capture.dart';
 import '../engine/audio/neom_voice_pitch_measurement.dart' show decodeMonoPcm16;
 import '../engine/incienso_synthesis_state.dart';
@@ -208,6 +209,12 @@ class NeomGeneratorController extends SintController
   final NeomVoiceCapture _voiceCapture;
   final bool _usesVoiceAdapter;
   Timer? _voiceTimer;
+
+  // Propiarmonía — live Omming duration & vocal resonance tracker (never alters frequency)
+  final NeomPropiarmoniaTracker propiarmoniaTracker = NeomPropiarmoniaTracker();
+  final Rx<NeomPropiarmoniaSnapshot> propiarmoniaSnapshot =
+      const NeomPropiarmoniaSnapshot().obs;
+  final RxBool isTrackingOmming = false.obs;
   int _voiceRequest = 0;
   bool _recorderOpened = false;
   bool _voiceStarting = false;
@@ -825,6 +832,7 @@ class NeomGeneratorController extends SintController
       unawaited(_recorder.closeRecorder().catchError((Object _) {}));
     }
     unawaited(_voiceCapture.dispose());
+    unawaited(propiarmoniaTracker.dispose());
     // The engine singleton stays reusable. Navigation keeps this controller
     // alive; actual controller teardown stops its output and pending work.
 
@@ -1522,9 +1530,64 @@ class NeomGeneratorController extends SintController
     }
   }
 
+  Future<void> toggleOmmingPractice() async {
+    if (_isDisposed) return;
+    if (isTrackingOmming.value) {
+      final snap = await propiarmoniaTracker.stop();
+      if (!_isDisposed) {
+        isTrackingOmming.value = false;
+        propiarmoniaSnapshot.value = snap;
+        update([AppPageIdConstants.generator]);
+      }
+      return;
+    }
+
+    // Stop pitch-override recording if running so microphones do not collide
+    if (isRecording.value) {
+      await stopRecording(applyDetectedFrequency: false);
+    }
+
+    propiarmoniaTracker.onUpdate = (snap) {
+      if (_isDisposed) return;
+      propiarmoniaSnapshot.value = snap;
+      isTrackingOmming.value = snap.isTracking;
+    };
+
+    try {
+      playbackError.value = '';
+      await propiarmoniaTracker.start(
+        readTargetCarrierHz: () => currentFreq.value,
+      );
+      if (!_isDisposed) {
+        isTrackingOmming.value = true;
+        propiarmoniaSnapshot.value = propiarmoniaTracker.snapshot;
+        update([AppPageIdConstants.generator]);
+      }
+    } catch (e, st) {
+      if (!_isDisposed) {
+        isTrackingOmming.value = false;
+        playbackError.value = GeneratorTranslationConstants.microphoneFailed.tr;
+      }
+      NeomErrorLogger.recordError(
+        e,
+        st,
+        module: 'neom_generator',
+        operation: 'toggleOmmingPractice',
+      );
+    }
+  }
+
+  void resetOmmingPractice() {
+    propiarmoniaTracker.resetMetrics();
+    propiarmoniaSnapshot.value = propiarmoniaTracker.snapshot;
+  }
+
   Future<void> startRecording() async {
     if (_voiceStarting || _voiceStopping || isRecording.value || _isDisposed) {
       return;
+    }
+    if (isTrackingOmming.value) {
+      await toggleOmmingPractice();
     }
     final request = ++_voiceRequest;
     _voiceStarting = true;

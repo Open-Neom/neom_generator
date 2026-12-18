@@ -1,5 +1,7 @@
 import '../domain/models/neom_soundscape_preset.dart';
 import '../engine/neom_soundscape_engine.dart';
+import '../ui/soundscape/neom_soundscape_visual_registry.dart';
+import '../utils/enums/neom_spatial_mode.dart';
 
 /// Curated catalog of real-time hybrid audiovisual meditation sessions
 /// combining continuous binaural drones, live vocal-formant Omming chants,
@@ -50,6 +52,11 @@ class NeomSoundscapeCatalog {
     petalCount: 16,
     visualStyle: NeomVortexStyle.ajnaOm,
     centerGlyph: 'ॐ',
+    suggestedSpatialMode: NeomSpatialMode.orbit,
+    suggestedSpatialIntensity: 0.45,
+    suggestedOrbitSpeed: 0.10,
+    suggestedBreathRpm: 5.5,
+    suggestedVisualMode: NeomAmbientVisualMode.spatial3d,
     suggestedMinutes: 30,
     isPro: false,
   );
@@ -91,6 +98,11 @@ class NeomSoundscapeCatalog {
     petalCount: 4,
     visualStyle: NeomVortexStyle.lotusChakra,
     centerGlyph: 'लं',
+    suggestedSpatialMode: NeomSpatialMode.softPan,
+    suggestedSpatialIntensity: 0.35,
+    suggestedOrbitSpeed: 0.08,
+    suggestedBreathRpm: 5.0,
+    suggestedVisualMode: NeomAmbientVisualMode.spatial3d,
     suggestedMinutes: 30,
     isPro: false,
   );
@@ -132,6 +144,11 @@ class NeomSoundscapeCatalog {
     petalCount: 10,
     visualStyle: NeomVortexStyle.lotusChakra,
     centerGlyph: 'रं',
+    suggestedSpatialMode: NeomSpatialMode.orbit,
+    suggestedSpatialIntensity: 0.50,
+    suggestedOrbitSpeed: 0.14,
+    suggestedBreathRpm: 6.0,
+    suggestedVisualMode: NeomAmbientVisualMode.cymatics,
     suggestedMinutes: 20,
     isPro: false,
   );
@@ -173,6 +190,12 @@ class NeomSoundscapeCatalog {
     petalCount: 12,
     visualStyle: NeomVortexStyle.sacredStar,
     centerGlyph: 'यं',
+    suggestedSpatialMode: NeomSpatialMode.crossfade,
+    suggestedSpatialIntensity: 0.40,
+    suggestedOrbitSpeed: 0.10,
+    suggestedBreathRpm: 5.5,
+    suggestedBreathEnabled: true,
+    suggestedVisualMode: NeomAmbientVisualMode.spatial3d,
     suggestedMinutes: 30,
     isPro: false,
   );
@@ -341,6 +364,12 @@ class NeomSoundscapeCatalog {
     petalCount: 12,
     visualStyle: NeomVortexStyle.auroraRing,
     centerGlyph: 'Δ',
+    suggestedSpatialMode: NeomSpatialMode.softPan,
+    suggestedSpatialIntensity: 0.25,
+    suggestedOrbitSpeed: 0.06,
+    suggestedBreathRpm: 4.5,
+    suggestedBreathEnabled: true,
+    suggestedVisualMode: NeomAmbientVisualMode.fractal,
     suggestedMinutes: 60,
     isPro: false,
   );
@@ -382,6 +411,11 @@ class NeomSoundscapeCatalog {
     petalCount: 16,
     visualStyle: NeomVortexStyle.sacredStar,
     centerGlyph: '432',
+    suggestedSpatialMode: NeomSpatialMode.orbit,
+    suggestedSpatialIntensity: 0.52,
+    suggestedOrbitSpeed: 0.12,
+    suggestedBreathRpm: 5.5,
+    suggestedVisualMode: NeomAmbientVisualMode.cymatics,
     suggestedMinutes: 45,
     isPro: true,
   );
@@ -423,6 +457,11 @@ class NeomSoundscapeCatalog {
     petalCount: 24,
     visualStyle: NeomVortexStyle.cosmicIris,
     centerGlyph: 'γ',
+    suggestedSpatialMode: NeomSpatialMode.orbit,
+    suggestedSpatialIntensity: 0.62,
+    suggestedOrbitSpeed: 0.20,
+    suggestedBreathRpm: 6.5,
+    suggestedVisualMode: NeomAmbientVisualMode.fractal,
     suggestedMinutes: 25,
     isPro: true,
   );

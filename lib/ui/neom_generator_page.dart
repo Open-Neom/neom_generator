@@ -32,6 +32,7 @@ import 'web/neom_generator_web_page.dart';
 import 'widgets/camara_neom_tutorial.dart';
 import 'widgets/chamber_controls.dart';
 import 'widgets/chamber_practice_tools.dart';
+import 'widgets/chamber_propiarmonia_and_experiences_bar.dart';
 import 'widgets/generator_widgets.dart';
 import 'widgets/incienso_review_modal.dart';
 import 'widgets/oscilloscope_note_badge.dart';
@@ -122,6 +123,8 @@ class NeomGeneratorPage extends StatelessWidget {
                 ChamberPracticeClock(controller: controller, compact: true),
                 const SizedBox(height: 4),
                 ChamberPracticeToolbar(controller: controller, compact: true),
+                ChamberPropiarmoniaBar(controller: controller),
+                ChamberExperiencesSpotlight(controller: controller),
                 const SizedBox(height: 4),
                 _experiences(controller),
                 ExpansionTile(
