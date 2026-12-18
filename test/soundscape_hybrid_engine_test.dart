@@ -284,10 +284,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(find.text('Adapta tu experiencia'), findsOneWidget);
-      expect(find.text('Voz Omming & Mantra'), findsOneWidget);
-      await tester.drag(find.byType(ListView).last, const Offset(0, -320));
+      expect(find.text('Omming'), findsOneWidget);
+      expect(find.text('Presencia vocal'), findsOneWidget);
+
+      // Switch to Ambiente tab inside the compact tabbed dock (no scroll needed)
+      await tester.tap(find.text('Ambiente'));
       await tester.pump();
-      expect(find.text('Ambiente & Aire'), findsOneWidget);
+      expect(find.text('Intensidad'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
@@ -310,26 +313,25 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 50));
 
-      // Open Looper sheet
+      // Open compact Looper dock
       await tester.tap(find.byKey(const ValueKey('soundscape-looper-button')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Looper de Voces & Sonidos'), findsOneWidget);
       expect(find.byKey(const ValueKey('looper-record-btn')), findsOneWidget);
+      // Verify the compact dock hugs content and does not swallow the screen
+      final looperRect = tester.getRect(find.byType(SingleChildScrollView).last);
+      expect(looperRect.height, lessThan(380));
       Navigator.of(tester.element(find.text('Looper de Voces & Sonidos'))).pop();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
-      // Open Export sheet
+      // Open compact Export dock (all controls immediately visible without scrolling)
       await tester.tap(find.byKey(const ValueKey('soundscape-export-button')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Exportar y Descargar Pista'), findsOneWidget);
       expect(find.text('60 min'), findsOneWidget);
-      await tester.drag(find.byType(ListView).last, const Offset(0, -400));
-      await tester.pump();
-      await tester.drag(find.byType(ListView).last, const Offset(0, -400));
-      await tester.pump();
       expect(find.byKey(const ValueKey('soundscape-start-export-btn')), findsOneWidget);
       expect(tester.takeException(), isNull);
 
