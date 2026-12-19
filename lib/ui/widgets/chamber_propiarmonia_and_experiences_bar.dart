@@ -28,6 +28,7 @@ void launchChamberLivingExperience(
     'fromChamber': true,
   };
   try {
+    args['wasPlaying'] = controller.isPlaying.value;
     args['carrierHz'] = controller.effectiveFrequency;
     args['binauralBeatHz'] = controller.currentBeat.value;
     args['volume'] = controller.currentVol.value;

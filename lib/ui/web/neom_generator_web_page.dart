@@ -702,9 +702,18 @@ class NeomGeneratorWebPage extends StatelessWidget {
               controller.selectRootFrequency();
               controller.decreaseSelected();
             },
+            onStepIncrease: (step) {
+              controller.selectRootFrequency();
+              controller.increaseSelected(step: step);
+            },
+            onStepDecrease: (step) {
+              controller.selectRootFrequency();
+              controller.decreaseSelected(step: step);
+            },
           ),
           ChamberFrequencyControl(
             compact: true,
+            allowLargeHoldStep: false,
             label: AppTranslationConstants.binauralBeat.tr,
             value: beatFrequency,
             selected: selectedTarget == NeomNumericTarget.binauralBeat,
@@ -724,6 +733,14 @@ class NeomGeneratorWebPage extends StatelessWidget {
             onDecrease: () {
               controller.selectBinauralBeat();
               controller.decreaseSelected();
+            },
+            onStepIncrease: (step) {
+              controller.selectBinauralBeat();
+              controller.increaseSelected(step: step);
+            },
+            onStepDecrease: (step) {
+              controller.selectBinauralBeat();
+              controller.decreaseSelected(step: step);
             },
           ),
         ];

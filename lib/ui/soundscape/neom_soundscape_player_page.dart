@@ -15,7 +15,10 @@ import '../../engine/audio/neom_soundscape_exporter.dart';
 import '../../engine/neom_breath_engine.dart';
 import '../../engine/neom_sine_engine.dart';
 import '../../engine/neom_soundscape_engine.dart';
+import '../../utils/constants/neom_generator_constants.dart';
 import '../../utils/enums/neom_spatial_mode.dart';
+import '../neom_generator_controller.dart';
+import '../widgets/chamber_controls.dart';
 import 'neom_mandala_vortex_painter.dart';
 import 'neom_soundscape_mixer_sheet.dart';
 import 'neom_soundscape_visual_registry.dart';
@@ -56,6 +59,8 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
   bool _hudVisible = true;
   bool _isPlaying = false;
   bool _handOffToChamber = false;
+  bool _fromChamberPureMode = false;
+  bool _wasPlayingFromChamber = true;
 
   // Live customizable parameters
   late double _carrierHz;
@@ -118,8 +123,14 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
     super.initState();
     _preset = _resolveInitialPreset();
     _visualMode = _resolveInitialVisualMode(_preset);
-    _loadPresetIntoState(_preset, resetEngine: true);
+    final args = Sint.arguments;
+    final fromChamber = args is Map && args['fromChamber'] == true;
+    _loadPresetIntoState(
+      _preset,
+      resetEngine: !(fromChamber && _engine.isPlaying),
+    );
     _applyChamberArgumentsIfPresent();
+    _isPlaying = _engine.isPlaying;
     unawaited(_engine.soundscape.ensureDefaultAssetsLoaded().then((_) {
       if (mounted) setState(() {});
     }));
@@ -158,9 +169,15 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
       if (mounted) setState(() {});
     };
 
-    if (widget.autoStart) {
+    final shouldAutoStart =
+        widget.autoStart && (!_fromChamberPureMode || _wasPlayingFromChamber);
+    if (shouldAutoStart && !_engine.isPlaying) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_startPlayback());
+      });
+    } else if (_engine.isPlaying) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_autoStartPropiarmonia());
       });
     }
   }
@@ -289,18 +306,42 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
     final args = Sint.arguments;
     if (args is! Map) return;
     bool changed = false;
+    final fromChamber = args['fromChamber'] == true;
+    if (fromChamber) {
+      _fromChamberPureMode = true;
+      _handOffToChamber = true;
+      _wasPlayingFromChamber = args['wasPlaying'] == true || _engine.isPlaying;
+      // Preserve Cámara Neom's exact pure state on expand: keep additive
+      // soundscape layers muted until the user enables them one by one,
+      // and avoid pasting a Mandala overlay over pure Cymatics/Fractals.
+      _droneMix = 1.0;
+      _droneWarmth = 0.0;
+      _ommingMix = 0.0;
+      _airMix = 0.0;
+      _instrumentMix = 0.0;
+      if (_visualMode != NeomAmbientVisualMode.mandala) {
+        _overlayMandalaAura = false;
+      }
+      changed = true;
+    }
     final hz = args['carrierHz'];
-    if (hz is num && hz.isFinite && hz >= 40.0 && hz <= 1200.0) {
+    if (hz is num &&
+        hz.isFinite &&
+        hz >= NeomGeneratorConstants.frequencyMin &&
+        hz <= NeomGeneratorConstants.frequencyMax) {
       _carrierHz = hz.toDouble();
       changed = true;
     }
     final beat = args['binauralBeatHz'];
-    if (beat is num && beat.isFinite && beat >= 0.0 && beat <= 40.0) {
+    if (beat is num &&
+        beat.isFinite &&
+        beat >= 0.0 &&
+        beat <= NeomGeneratorConstants.binauralBeatMax) {
       _binauralBeatHz = beat.toDouble();
       changed = true;
     }
     final vol = args['volume'];
-    if (vol is num && vol.isFinite && vol >= 0.1 && vol <= 1.0) {
+    if (vol is num && vol.isFinite && vol >= 0.05 && vol <= 1.0) {
       _masterVolume = vol.toDouble();
       changed = true;
     }
@@ -335,6 +376,82 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
       changed = true;
     }
     if (changed) _syncToEngine();
+  }
+
+  void _updateCarrierHz(double nextHz) {
+    final clamped = nextHz.clamp(
+      NeomGeneratorConstants.frequencyMin.toDouble(),
+      NeomGeneratorConstants.frequencyLimit.toDouble(),
+    );
+    setState(() {
+      _carrierHz = clamped;
+      _syncToEngine();
+    });
+    if (Sint.isRegistered<NeomGeneratorController>()) {
+      try {
+        Sint.find<NeomGeneratorController>().currentFreq.value = clamped;
+      } catch (_) {}
+    }
+  }
+
+  void _updateBinauralBeatHz(double nextBeat) {
+    final clamped = (nextBeat.clamp(
+      0.0,
+      NeomGeneratorConstants.binauralBeatMax.toDouble(),
+    ) * 10)
+        .roundToDouble() /
+        10.0;
+    setState(() {
+      _binauralBeatHz = clamped;
+      _syncToEngine();
+    });
+    if (Sint.isRegistered<NeomGeneratorController>()) {
+      try {
+        Sint.find<NeomGeneratorController>().currentBeat.value = clamped;
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _showFrequencyEditDialog(BuildContext context, bool isEs) async {
+    final textController = TextEditingController(
+      text: formatChamberFrequency(_carrierHz),
+    );
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF101322),
+        title: Text(
+          isEs ? 'Frecuencia Raíz (Hz)' : 'Root Frequency (Hz)',
+          style: const TextStyle(color: Colors.white, fontSize: 16),
+        ),
+        content: TextField(
+          controller: textController,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: const TextStyle(color: Colors.white, fontFamily: 'Courier'),
+          decoration: const InputDecoration(suffixText: 'Hz'),
+          onSubmitted: (v) => Navigator.of(dialogContext).pop(v),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(isEs ? 'Cancelar' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(textController.text),
+            child: Text(isEs ? 'Aplicar' : 'Apply'),
+          ),
+        ],
+      ),
+    );
+    textController.dispose();
+    if (result != null && mounted) {
+      final parsed = double.tryParse(result.replaceAll(',', '.').trim());
+      if (parsed != null && parsed.isFinite) {
+        _updateCarrierHz(parsed);
+      }
+    }
   }
 
   Future<void> _startPlayback() async {
@@ -400,6 +517,7 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
 
   void _selectPreset(NeomSoundscapePreset next) {
     setState(() {
+      _fromChamberPureMode = false;
       _loadPresetIntoState(next, resetEngine: false);
       _elapsedSeconds = 0;
     });
@@ -476,6 +594,14 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
       unawaited(_engine.stop());
       _engine.soundscape.enabled = false;
       _engine.breathEngine.mode = NeomBreathMode.off;
+    } else if (_fromChamberPureMode &&
+        _ommingMix <= 0.01 &&
+        _airMix <= 0.01 &&
+        _instrumentMix <= 0.01 &&
+        _droneWarmth <= 0.01 &&
+        _engine.soundscape.loopTracks.isEmpty) {
+      // Returning to Cámara Neom without additive layers: leave pure sine engine active.
+      _engine.soundscape.enabled = false;
     }
     super.dispose();
   }
@@ -588,6 +714,8 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
 
   String _poeticSubtitle(String locale) {
     final parts = <String>[
+      if (_fromChamberPureMode)
+        '${formatChamberFrequency(_carrierHz)} Hz · Beat ${_binauralBeatHz.toStringAsFixed(1)} Hz',
       if (_mantra != NeomMantraVoice.none && _ommingMix > 0.02)
         locale == 'es' ? 'Canto ${_mantra.label}' : '${_mantra.label} Chant',
       if (_instrument != NeomInstrumentType.none && _instrumentMix > 0.02)
@@ -757,7 +885,9 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  _preset.getName(locale),
+                                  _fromChamberPureMode
+                                      ? '${isEs ? 'Cámara Neom' : 'Neom Chamber'} · ${_visualMode.label(locale)}'
+                                      : _preset.getName(locale),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -949,6 +1079,10 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      // Direct live Frequency & Binaural Beat tuner with accelerating hold
+                      _buildLiveFrequencyBar(context, glow, isEs),
+                      const SizedBox(height: 10),
+
                       // Visual Mantra Preset Switcher Strip
                       SizedBox(
                         height: 40,
@@ -1038,6 +1172,13 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
                               final target = _instrument == NeomInstrumentType.none
                                   ? NeomInstrumentType.tibetanGong
                                   : _instrument;
+                              if (_instrumentMix <= 0.02) {
+                                setState(() {
+                                  _instrument = target;
+                                  _instrumentMix = _savedInstrumentMix;
+                                  _syncToEngine();
+                                });
+                              }
                               if (!_engine.isPlaying) {
                                 unawaited(_startPlayback());
                               }
@@ -1161,6 +1302,142 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildLiveFrequencyBar(BuildContext context, Color glow, bool isEs) {
+    Widget stepChip({
+      required Key key,
+      required IconData icon,
+      required VoidCallback onTap,
+      required ValueChanged<double> onHoldDelta,
+      required bool allowLargeStep,
+    }) {
+      return AcceleratingHoldArea(
+        onStep: onTap,
+        onStepDelta: onHoldDelta,
+        allowLargeHoldStep: allowLargeStep,
+        child: Container(
+          key: key,
+          width: 30,
+          height: 30,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.08),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, size: 15, color: Colors.white),
+        ),
+      );
+    }
+
+    return Wrap(
+      key: const ValueKey('soundscape-live-hz-bar'),
+      alignment: WrapAlignment.center,
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        // Root Frequency tuner pill (tap = ±1 Hz, hold = progressive acceleration, tap text = exact Hz)
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.56),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: glow.withValues(alpha: 0.45)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              stepChip(
+                key: const ValueKey('soundscape-hz-dec'),
+                icon: Icons.remove_rounded,
+                allowLargeStep: true,
+                onTap: () => _updateCarrierHz(_carrierHz - 1.0),
+                onHoldDelta: (step) => _updateCarrierHz(_carrierHz - step),
+              ),
+              InkWell(
+                key: const ValueKey('soundscape-hz-value'),
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => _showFrequencyEditDialog(context, isEs),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    '${formatChamberFrequency(_carrierHz)} Hz',
+                    style: TextStyle(
+                      fontFamily: 'Courier',
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      shadows: [
+                        Shadow(
+                          color: glow.withValues(alpha: 0.55),
+                          blurRadius: 8,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              stepChip(
+                key: const ValueKey('soundscape-hz-inc'),
+                icon: Icons.add_rounded,
+                allowLargeStep: true,
+                onTap: () => _updateCarrierHz(_carrierHz + 1.0),
+                onHoldDelta: (step) => _updateCarrierHz(_carrierHz + step),
+              ),
+            ],
+          ),
+        ),
+
+        // Binaural Beat tuner pill (tap = ±0.5 Hz, hold = smooth ramp)
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.56),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: Colors.purpleAccent.withValues(alpha: 0.45),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              stepChip(
+                key: const ValueKey('soundscape-beat-dec'),
+                icon: Icons.remove_rounded,
+                allowLargeStep: false,
+                onTap: () => _updateBinauralBeatHz(_binauralBeatHz - 0.5),
+                onHoldDelta: (_) =>
+                    _updateBinauralBeatHz(_binauralBeatHz - 0.5),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                child: Text(
+                  'Beat ${_binauralBeatHz.toStringAsFixed(1)} Hz',
+                  key: const ValueKey('soundscape-beat-value'),
+                  style: const TextStyle(
+                    fontFamily: 'Courier',
+                    color: Colors.white70,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              stepChip(
+                key: const ValueKey('soundscape-beat-inc'),
+                icon: Icons.add_rounded,
+                allowLargeStep: false,
+                onTap: () => _updateBinauralBeatHz(_binauralBeatHz + 0.5),
+                onHoldDelta: (_) =>
+                    _updateBinauralBeatHz(_binauralBeatHz + 0.5),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 

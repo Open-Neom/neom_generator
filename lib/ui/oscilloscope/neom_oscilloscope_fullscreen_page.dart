@@ -4,6 +4,7 @@ import 'package:neom_commons/ui/theme/app_color.dart';
 import 'package:neom_commons/utils/constants/app_page_id_constants.dart';
 import 'package:sint/sint.dart';
 
+import '../widgets/chamber_controls.dart';
 import '../widgets/visual_animation.dart';
 import 'neom_oscilloscope_controller.dart';
 import 'neom_oscilloscope_fullscreen_painter.dart';
@@ -494,8 +495,8 @@ class NeomOscilloscopeFullscreenPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 5),
-          GestureDetector(
-            onTap: onIncrease,
+          AcceleratingHoldArea(
+            onStep: onIncrease,
             child: Container(
               width: 36,
               height: 24,
@@ -517,8 +518,8 @@ class NeomOscilloscopeFullscreenPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          GestureDetector(
-            onTap: onDecrease,
+          AcceleratingHoldArea(
+            onStep: onDecrease,
             child: Container(
               width: 36,
               height: 24,

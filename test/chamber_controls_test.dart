@@ -353,4 +353,64 @@ void main() {
     await tester.pumpAndSettle();
     expect(submitted, '432.25');
   });
+
+  testWidgets(
+    'holding + or - repeats with progressive acceleration and stops cleanly on release',
+    (tester) async {
+      final deltas = <double>[];
+      var singleTaps = 0;
+      await tester.pumpWidget(
+        _host(
+          ChamberFrequencyControl(
+            compact: true,
+            label: 'Frecuencia Raíz',
+            value: 432,
+            selected: true,
+            onSelect: () {},
+            onSubmit: (_) {},
+            onIncrease: () => singleTaps++,
+            onDecrease: () {},
+            onStepIncrease: deltas.add,
+            onStepDecrease: (_) {},
+          ),
+          width: 260,
+        ),
+      );
+
+      final addButton = find.ancestor(
+        of: find.byIcon(Icons.add),
+        matching: find.byType(IconButton),
+      );
+
+      // Quick tap fires once without triggering repeat.
+      await tester.tap(addButton);
+      await tester.pump();
+      expect(singleTaps, 1);
+      expect(deltas, isEmpty);
+
+      // Press and hold for 2.2s: repeats start after 280ms and accelerate to step > 1.
+      final gesture = await tester.startGesture(tester.getCenter(addButton));
+      await tester.pump(const Duration(milliseconds: 500));
+      final earlyCount = deltas.length;
+      expect(earlyCount, greaterThanOrEqualTo(1));
+
+      await tester.pump(const Duration(milliseconds: 2200));
+      final laterCount = deltas.length;
+      expect(laterCount, greaterThan(earlyCount + 15));
+      expect(deltas.last, greaterThan(1.0));
+
+      // Release stops repeating immediately without adding an extra trailing tap.
+      await gesture.up();
+      await tester.pump();
+      final afterReleaseCount = deltas.length;
+      expect(singleTaps, 1);
+      await tester.pump(const Duration(seconds: 1));
+      expect(deltas.length, afterReleaseCount);
+
+      // Subsequent normal tap still works cleanly.
+      await tester.tap(addButton);
+      await tester.pump();
+      expect(singleTaps, 2);
+    },
+  );
 }

@@ -615,5 +615,107 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     });
+
+    testWidgets(
+      'Expanding from Cámara Neom preserves pure frequency/visual mode with additive layers OFF and exposes live Hz/Beat tuner',
+      (tester) async {
+        Sint.locale = const Locale('es');
+        NeomSoundscapeVisualRegistry.registeredModes = const {
+          NeomAmbientVisualMode.spatial3d,
+          NeomAmbientVisualMode.mandala,
+          NeomAmbientVisualMode.cymatics,
+        };
+        NeomSoundscapeVisualRegistry.ambientBuilder = (_, state) => SizedBox(
+          key: ValueKey('injected-${state.mode.name}'),
+        );
+        addTearDown(() {
+          NeomSoundscapeVisualRegistry.ambientBuilder = null;
+          NeomSoundscapeVisualRegistry.registeredModes = const {
+            NeomAmbientVisualMode.mandala,
+          };
+          Sint.locale = null;
+        });
+
+        await tester.binding.setSurfaceSize(const Size(1280, 820));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        // Navigate via Sint route arguments just like clicking "Ampliar" from Cámara Neom.
+        await tester.pumpWidget(
+          SintMaterialApp(
+            theme: ThemeData.dark(),
+            initialRoute: '/test-root',
+            sintPages: [
+              SintPage(
+                name: '/test-root',
+                page: () => Scaffold(
+                  body: Center(
+                    child: ElevatedButton(
+                      onPressed: () => Sint.toNamed(
+                        NeomSoundscapeRoutes.player,
+                        arguments: const {
+                          'fromChamber': true,
+                          'wasPlaying': false,
+                          'visualMode': NeomAmbientVisualMode.cymatics,
+                          'carrierHz': 437.0,
+                          'binauralBeatHz': 5.0,
+                        },
+                      ),
+                      child: const Text('Ampliar'),
+                    ),
+                  ),
+                ),
+              ),
+              SintPage(
+                name: NeomSoundscapeRoutes.player,
+                page: () => const NeomSoundscapePlayerPage(autoStart: false),
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(find.text('Ampliar'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        // Renders pure Cymatics without additive sound layers enabled.
+        expect(find.byKey(const ValueKey('injected-cymatics')), findsOneWidget);
+        expect(find.text('Cámara Neom · Cimática'), findsOneWidget);
+        final sc = NeomSineEngine.shared.soundscape;
+        expect(sc.ommingMix, 0.0);
+        expect(sc.airMix, 0.0);
+        expect(sc.instrumentMix, 0.0);
+        expect(sc.droneMix, 1.0);
+        expect(sc.droneWarmth, 0.0);
+
+        // Live Hz & Beat controls are visible and update frequency directly.
+        expect(find.byKey(const ValueKey('soundscape-live-hz-bar')), findsOneWidget);
+        expect(find.text('437 Hz'), findsOneWidget);
+        expect(find.text('Beat 5.0 Hz'), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey('soundscape-hz-inc')));
+        await tester.pump();
+        expect(find.text('438 Hz'), findsOneWidget);
+
+        // Holding + accelerates frequency upward cleanly.
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byKey(const ValueKey('soundscape-hz-inc'))),
+        );
+        await tester.pump(const Duration(milliseconds: 1200));
+        await gesture.up();
+        await tester.pump();
+        expect(NeomSineEngine.shared.frequency, greaterThan(442.0));
+
+        // Gradually enable Omming layer by tapping its pill.
+        await tester.tap(find.text('Omming'));
+        await tester.pump();
+        expect(sc.ommingMix, greaterThan(0.0));
+        expect(sc.airMix, 0.0);
+        expect(sc.instrumentMix, 0.0);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      },
+    );
   });
 }

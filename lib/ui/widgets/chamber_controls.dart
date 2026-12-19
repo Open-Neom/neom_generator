@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' show pow;
+
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:neom_commons/ui/theme/app_color.dart';
@@ -62,6 +65,9 @@ class ChamberFrequencyControl extends StatefulWidget {
   final ValueChanged<String> onSubmit;
   final VoidCallback onIncrease;
   final VoidCallback onDecrease;
+  final ValueChanged<double>? onStepIncrease;
+  final ValueChanged<double>? onStepDecrease;
+  final bool allowLargeHoldStep;
   final bool compact;
 
   const ChamberFrequencyControl({
@@ -73,6 +79,9 @@ class ChamberFrequencyControl extends StatefulWidget {
     required this.onSubmit,
     required this.onIncrease,
     required this.onDecrease,
+    this.onStepIncrease,
+    this.onStepDecrease,
+    this.allowLargeHoldStep = true,
     this.compact = false,
   });
 
@@ -137,15 +146,13 @@ class _ChamberFrequencyControlState extends State<ChamberFrequencyControl> {
                     alignment: WrapAlignment.center,
                     spacing: 4,
                     children: [
-                      IconButton(
+                      AcceleratingHoldIconButton(
                         tooltip:
                             '${GeneratorTranslationConstants.decreaseControl.tr}: ${widget.label}',
-                        constraints: const BoxConstraints(
-                          minWidth: 48,
-                          minHeight: 48,
-                        ),
-                        onPressed: widget.onDecrease,
                         icon: const Icon(Icons.remove),
+                        onStep: widget.onDecrease,
+                        onStepDelta: widget.onStepDecrease,
+                        allowLargeHoldStep: widget.allowLargeHoldStep,
                       ),
                       IconButton(
                         tooltip:
@@ -157,15 +164,13 @@ class _ChamberFrequencyControlState extends State<ChamberFrequencyControl> {
                         onPressed: _edit,
                         icon: const Icon(Icons.edit_outlined),
                       ),
-                      IconButton(
+                      AcceleratingHoldIconButton(
                         tooltip:
                             '${GeneratorTranslationConstants.increaseControl.tr}: ${widget.label}',
-                        constraints: const BoxConstraints(
-                          minWidth: 48,
-                          minHeight: 48,
-                        ),
-                        onPressed: widget.onIncrease,
                         icon: const Icon(Icons.add),
+                        onStep: widget.onIncrease,
+                        onStepDelta: widget.onStepIncrease,
+                        allowLargeHoldStep: widget.allowLargeHoldStep,
                       ),
                     ],
                   ),
@@ -203,19 +208,21 @@ class _ChamberFrequencyControlState extends State<ChamberFrequencyControl> {
                 '${GeneratorTranslationConstants.editControl.tr}: ${widget.label}',
             child: value,
           );
-          final decrease = IconButton(
+          final decrease = AcceleratingHoldIconButton(
             tooltip:
                 '${GeneratorTranslationConstants.decreaseControl.tr}: ${widget.label}',
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            onPressed: widget.onDecrease,
             icon: const Icon(Icons.remove, size: 20),
+            onStep: widget.onDecrease,
+            onStepDelta: widget.onStepDecrease,
+            allowLargeHoldStep: widget.allowLargeHoldStep,
           );
-          final increase = IconButton(
+          final increase = AcceleratingHoldIconButton(
             tooltip:
                 '${GeneratorTranslationConstants.increaseControl.tr}: ${widget.label}',
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            onPressed: widget.onIncrease,
             icon: const Icon(Icons.add, size: 20),
+            onStep: widget.onIncrease,
+            onStepDelta: widget.onStepIncrease,
+            allowLargeHoldStep: widget.allowLargeHoldStep,
           );
           if (constraints.maxWidth < 148 ||
               MediaQuery.textScalerOf(context).scale(20) > 30) {
@@ -241,6 +248,229 @@ class _ChamberFrequencyControlState extends State<ChamberFrequencyControl> {
         },
       ),
     ],
+  );
+}
+
+/// Button that triggers once on tap and repeats with smooth progressive
+/// acceleration while held down (both mouse press-and-hold and touch hold).
+class AcceleratingHoldIconButton extends StatefulWidget {
+  final Widget icon;
+  final String tooltip;
+  final VoidCallback onStep;
+  final ValueChanged<double>? onStepDelta;
+  final bool allowLargeHoldStep;
+  final BoxConstraints constraints;
+
+  const AcceleratingHoldIconButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onStep,
+    this.onStepDelta,
+    this.allowLargeHoldStep = true,
+    this.constraints = const BoxConstraints(minWidth: 48, minHeight: 48),
+  });
+
+  @override
+  State<AcceleratingHoldIconButton> createState() =>
+      _AcceleratingHoldIconButtonState();
+}
+
+class _AcceleratingHoldIconButtonState
+    extends State<AcceleratingHoldIconButton> {
+  static const Duration _initialHoldDelay = Duration(milliseconds: 280);
+
+  Timer? _timer;
+  int _repeatTick = 0;
+  bool _repeatedThisHold = false;
+  bool _suppressNextTap = false;
+
+  void _startHold() {
+    _stopTimer();
+    _repeatTick = 0;
+    _repeatedThisHold = false;
+    _suppressNextTap = false;
+    _timer = Timer(_initialHoldDelay, _fireRepeatTick);
+  }
+
+  void _fireRepeatTick() {
+    if (!mounted) return;
+    _repeatedThisHold = true;
+    final tick = _repeatTick++;
+    final step = _stepForTick(tick);
+    if (widget.onStepDelta != null) {
+      widget.onStepDelta!(step);
+    } else {
+      widget.onStep();
+    }
+    final nextMs = _intervalMsForTick(tick);
+    _timer = Timer(Duration(milliseconds: nextMs), _fireRepeatTick);
+  }
+
+  int _intervalMsForTick(int tick) {
+    final minMs = widget.allowLargeHoldStep ? 35 : 55;
+    final startMs = widget.allowLargeHoldStep ? 200.0 : 220.0;
+    return (startMs * pow(0.86, tick)).round().clamp(minMs, startMs.round());
+  }
+
+  double _stepForTick(int tick) {
+    if (!widget.allowLargeHoldStep) return 1.0;
+    if (tick >= 50) return 10.0;
+    if (tick >= 32) return 5.0;
+    if (tick >= 18) return 2.0;
+    return 1.0;
+  }
+
+  void _stopTimer() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  void _handlePointerUp(PointerUpEvent event) {
+    final didRepeat = _repeatedThisHold;
+    _stopTimer();
+    _repeatedThisHold = false;
+    if (!didRepeat) return;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box != null && box.paintBounds.contains(event.localPosition)) {
+      _suppressNextTap = true;
+    }
+  }
+
+  void _handlePointerMove(PointerMoveEvent event) {
+    if (_timer == null) return;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box != null && !box.paintBounds.inflate(24).contains(event.localPosition)) {
+      _stopTimer();
+      _repeatedThisHold = false;
+    }
+  }
+
+  void _handlePointerCancel(PointerCancelEvent _) {
+    _stopTimer();
+    _repeatedThisHold = false;
+    _suppressNextTap = false;
+  }
+
+  void _handlePressed() {
+    if (_suppressNextTap) {
+      _suppressNextTap = false;
+      return;
+    }
+    widget.onStep();
+  }
+
+  @override
+  void dispose() {
+    _stopTimer();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    behavior: HitTestBehavior.translucent,
+    onPointerDown: (_) => _startHold(),
+    onPointerMove: _handlePointerMove,
+    onPointerUp: _handlePointerUp,
+    onPointerCancel: _handlePointerCancel,
+    child: IconButton(
+      tooltip: widget.tooltip,
+      constraints: widget.constraints,
+      onPressed: _handlePressed,
+      icon: widget.icon,
+    ),
+  );
+}
+
+/// Generic press-and-hold accelerator wrapper for custom step widgets.
+class AcceleratingHoldArea extends StatefulWidget {
+  final Widget child;
+  final VoidCallback onStep;
+  final ValueChanged<double>? onStepDelta;
+  final bool allowLargeHoldStep;
+
+  const AcceleratingHoldArea({
+    super.key,
+    required this.child,
+    required this.onStep,
+    this.onStepDelta,
+    this.allowLargeHoldStep = true,
+  });
+
+  @override
+  State<AcceleratingHoldArea> createState() => _AcceleratingHoldAreaState();
+}
+
+class _AcceleratingHoldAreaState extends State<AcceleratingHoldArea> {
+  Timer? _timer;
+  int _repeatTick = 0;
+  bool _repeatedThisHold = false;
+
+  void _startHold() {
+    _stopTimer();
+    _repeatTick = 0;
+    _repeatedThisHold = false;
+    _timer = Timer(const Duration(milliseconds: 280), _fireRepeatTick);
+  }
+
+  void _fireRepeatTick() {
+    if (!mounted) return;
+    _repeatedThisHold = true;
+    final tick = _repeatTick++;
+    if (widget.onStepDelta != null) {
+      widget.onStepDelta!(_stepForTick(tick));
+    } else {
+      widget.onStep();
+    }
+    final minMs = widget.allowLargeHoldStep ? 35 : 55;
+    final startMs = widget.allowLargeHoldStep ? 200.0 : 220.0;
+    final nextMs = (startMs * pow(0.86, tick)).round().clamp(minMs, startMs.round());
+    _timer = Timer(Duration(milliseconds: nextMs), _fireRepeatTick);
+  }
+
+  double _stepForTick(int tick) {
+    if (!widget.allowLargeHoldStep) return 1.0;
+    if (tick >= 50) return 10.0;
+    if (tick >= 32) return 5.0;
+    if (tick >= 18) return 2.0;
+    return 1.0;
+  }
+
+  void _stopTimer() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  void dispose() {
+    _stopTimer();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    behavior: HitTestBehavior.opaque,
+    onPointerDown: (_) => _startHold(),
+    onPointerMove: (event) {
+      if (_timer == null) return;
+      final box = context.findRenderObject() as RenderBox?;
+      if (box != null &&
+          !box.paintBounds.inflate(24).contains(event.localPosition)) {
+        _stopTimer();
+        _repeatedThisHold = false;
+      }
+    },
+    onPointerUp: (_) {
+      final didRepeat = _repeatedThisHold;
+      _stopTimer();
+      _repeatedThisHold = false;
+      if (!didRepeat) widget.onStep();
+    },
+    onPointerCancel: (_) {
+      _stopTimer();
+      _repeatedThisHold = false;
+    },
+    child: widget.child,
   );
 }
 
