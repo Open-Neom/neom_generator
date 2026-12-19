@@ -19,28 +19,28 @@ class ChamberParameterLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
+    padding: const EdgeInsets.symmetric(vertical: 2),
     child: LayoutBuilder(
       builder: (context, constraints) {
         final stacked =
-            constraints.maxWidth < 300 ||
+            constraints.maxWidth < 210 ||
             MediaQuery.textScalerOf(context).scale(12) > 18;
         final title = Text(
           label,
-          style: const TextStyle(color: Colors.white70, fontSize: 11),
+          style: const TextStyle(color: Colors.white60, fontSize: 11),
         );
         final detail = Text(
           value,
           style: const TextStyle(
             color: Colors.white,
             fontFamily: 'Courier',
-            fontSize: 12,
+            fontSize: 11.5,
           ),
         );
         return stacked
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [title, const SizedBox(height: 4), detail],
+                children: [title, const SizedBox(height: 2), detail],
               )
             : Row(
                 children: [

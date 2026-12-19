@@ -50,8 +50,13 @@ void launchChamberLivingExperience(
 /// session percentage, phrase count, and octave-invariant vocal harmony.
 class ChamberPropiarmoniaBar extends StatelessWidget {
   final NeomGeneratorController controller;
+  final bool compact;
 
-  const ChamberPropiarmoniaBar({super.key, required this.controller});
+  const ChamberPropiarmoniaBar({
+    super.key,
+    required this.controller,
+    this.compact = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -79,11 +84,14 @@ class ChamberPropiarmoniaBar extends StatelessWidget {
 
       return AnimatedContainer(
         duration: const Duration(milliseconds: 220),
-        margin: const EdgeInsets.only(top: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        margin: EdgeInsets.only(top: compact ? 4 : 6),
+        padding: EdgeInsets.symmetric(
+          horizontal: 10,
+          vertical: compact ? 4 : 6,
+        ),
         decoration: BoxDecoration(
           color: accent.withValues(alpha: singing ? 0.18 : (tracking ? 0.11 : 0.06)),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: accent.withValues(alpha: singing ? 0.80 : (tracking ? 0.48 : 0.22)),
           ),
@@ -95,7 +103,7 @@ class ChamberPropiarmoniaBar extends StatelessWidget {
                   ? Icons.graphic_eq_rounded
                   : Icons.self_improvement_rounded,
               color: accent,
-              size: 17,
+              size: compact ? 15 : 17,
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -115,32 +123,33 @@ class ChamberPropiarmoniaBar extends StatelessWidget {
                                   : 'Propiarmonía · Auto Omming'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: Colors.white,
-                      fontSize: 11.5,
+                      fontSize: compact ? 11 : 11.5,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  Text(
-                    tracking
-                        ? (singing
+                  if (!compact)
+                    Text(
+                      tracking
+                          ? (singing
+                                ? (isEs
+                                      ? 'Omming activo · ${snap.ommingPhraseCount} cantos · Armonía ${(snap.harmonicResonance * 100).round()}%'
+                                      : 'Omming detected · ${snap.ommingPhraseCount} chants · Harmony ${(snap.harmonicResonance * 100).round()}%')
+                                : (isEs
+                                      ? 'Escuchando desde el inicio · si no cantas OM se descarta'
+                                      : 'Listening from start · discarded if no OM chanting'))
+                          : hasOmming
                               ? (isEs
-                                    ? 'Omming activo · ${snap.ommingPhraseCount} cantos · Armonía ${(snap.harmonicResonance * 100).round()}%'
-                                    : 'Omming detected · ${snap.ommingPhraseCount} chants · Harmony ${(snap.harmonicResonance * 100).round()}%')
+                                    ? '${snap.ommingPhraseCount} cantos OM registrados · Armonía ${(snap.harmonicResonance * 100).round()}%'
+                                    : '${snap.ommingPhraseCount} OM chants recorded · Harmony ${(snap.harmonicResonance * 100).round()}%')
                               : (isEs
-                                    ? 'Escuchando desde el inicio · si no cantas OM se descarta'
-                                    : 'Listening from start · discarded if no OM chanting'))
-                        : hasOmming
-                            ? (isEs
-                                  ? '${snap.ommingPhraseCount} cantos OM registrados · Armonía ${(snap.harmonicResonance * 100).round()}%'
-                                  : '${snap.ommingPhraseCount} OM chants recorded · Harmony ${(snap.harmonicResonance * 100).round()}%')
-                            : (isEs
-                                  ? 'Se mide al iniciar la sesión sin alterar tu frecuencia'
-                                  : 'Measured automatically on start without altering Hz'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white60, fontSize: 10.5),
-                  ),
+                                    ? 'Se mide al iniciar la sesión sin alterar tu frecuencia'
+                                    : 'Measured automatically on start without altering Hz'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white60, fontSize: 10.5),
+                    ),
                 ],
               ),
             ),
@@ -149,11 +158,11 @@ class ChamberPropiarmoniaBar extends StatelessWidget {
                 tooltip: isEs ? 'Descartar medición' : 'Discard measurement',
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
                 icon: const Icon(
                   Icons.close_rounded,
                   color: Colors.white54,
-                  size: 16,
+                  size: 15,
                 ),
                 onPressed: controller.resetOmmingPractice,
               ),
@@ -167,17 +176,22 @@ class ChamberPropiarmoniaBar extends StatelessWidget {
                     : accent.withValues(alpha: 0.24),
                 foregroundColor: Colors.white,
                 visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                minimumSize: Size(0, compact ? 28 : 34),
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 8 : 10,
+                  vertical: compact ? 2 : 4,
+                ),
               ),
               icon: Icon(
                 tracking ? Icons.stop_rounded : Icons.mic_none_rounded,
-                size: 14,
+                size: 13.5,
               ),
               label: Text(
                 tracking
                     ? (isEs ? 'Pausar' : 'Pause')
                     : (isEs ? 'Medir' : 'Track'),
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -232,6 +246,15 @@ class ChamberExperiencesSpotlight extends StatelessWidget {
         onTap: () => launchChamberLivingExperience(
           controller,
           mode: NeomAmbientVisualMode.cymatics,
+        ),
+      ),
+      (
+        icon: Icons.scatter_plot_rounded,
+        label: 'NeuroFlocking',
+        color: const Color(0xFF4DD0E1),
+        onTap: () => Sint.toNamed(
+          AppRouteConstants.flockingFullscreen,
+          arguments: controller.painterEngine,
         ),
       ),
       (

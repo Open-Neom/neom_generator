@@ -11,7 +11,6 @@ import 'package:neom_core/utils/constants/app_route_constants.dart';
 import 'package:sint/sint.dart';
 import 'package:sleek_circular_slider/sleek_circular_slider.dart';
 
-import '../../engine/neom_frequency_painter_engine.dart';
 import '../../utils/constants/generator_translation_constants.dart';
 import '../../utils/constants/neom_generator_constants.dart';
 import '../../utils/constants/neom_slider_constants.dart';
@@ -31,6 +30,7 @@ import '../panels/neom_neuro_state_control_panel.dart';
 import '../panels/neom_spatial_control_panel.dart';
 import '../widgets/camara_neom_tutorial.dart';
 import '../widgets/chamber_controls.dart';
+import '../widgets/chamber_inline_experiences_panel.dart';
 import '../widgets/chamber_practice_tools.dart';
 import '../widgets/chamber_propiarmonia_and_experiences_bar.dart';
 import '../widgets/chamber_settings_sheet.dart';
@@ -212,37 +212,20 @@ class NeomGeneratorWebPage extends StatelessWidget {
                       primaryColor: AppColor.bondiBlue,
                       secondaryColor: Colors.purpleAccent,
                       child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // ═══ LEFT: Modulación / Espacialidad + Lissajous 2D ═══
+                          // ═══ LEFT: Minimalist 2-Tab Control Deck + Lissajous 2D ═══
                           Flexible(
                             flex: 1,
                             child: Column(
                               children: [
                                 Expanded(
-                                  child: SingleChildScrollView(
-                                    child: Column(
-                                      children: [
-                                        CircuitNode(
-                                          child: _buildPanel(
-                                            '${GeneratorTranslationConstants.modulation.tr} / ${GeneratorTranslationConstants.spatiality.tr}',
-                                            Column(
-                                              children: [
-                                                NeomModulationControlPanel(),
-                                                const SizedBox(height: 8),
-                                                NeomSpatialControlPanel(),
-                                              ],
-                                            ),
-                                            helpTooltip:
-                                                '${GeneratorTranslationConstants.helpModulation.tr}\n\n${GeneratorTranslationConstants.helpSpatiality.tr}',
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                  child: CircuitNode(
+                                    child: _ChamberControlDeck(),
                                   ),
                                 ),
                                 const SizedBox(height: 8),
-                                // Lissajous 2D — pinned at bottom, outside CircuitNode
+                                // Lissajous 2D — pinned at bottom, matching Right 3D height
                                 Obx(
                                   () => PerimeterWaveWidget(
                                     isActive:
@@ -252,14 +235,15 @@ class NeomGeneratorWebPage extends StatelessWidget {
                                     engine: controller.painterEngine,
                                     primaryColor: AppColor.bondiBlue,
                                     secondaryColor: Colors.purpleAccent,
-                                    amplitude: 5,
+                                    amplitude: 4,
                                     strokeWidth: 1.0,
                                     child: _buildPanel(
                                       'LISSAJOUS',
                                       SizedBox(
-                                        height: 180,
+                                        height: 112,
                                         child: _buildLissajous(context),
                                       ),
+                                      compact: true,
                                       helpTooltip: GeneratorTranslationConstants
                                           .helpLissajous
                                           .tr,
@@ -270,9 +254,9 @@ class NeomGeneratorWebPage extends StatelessWidget {
                             ),
                           ),
 
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 10),
 
-                          // ═══ CENTER: Sleek + Oscilloscope (protagonist) ═══
+                          // ═══ CENTER: Dial + Oscilloscope + Session (Zero Slide-Down) ═══
                           Flexible(
                             flex: 2,
                             child: Obx(
@@ -284,57 +268,29 @@ class NeomGeneratorWebPage extends StatelessWidget {
                                 engine: controller.painterEngine,
                                 primaryColor: AppColor.bondiBlue,
                                 secondaryColor: Colors.purpleAccent,
-                                amplitude: 8,
-                                strokeWidth: 1.5,
+                                amplitude: 7,
+                                strokeWidth: 1.4,
                                 child: _buildPrimaryDashboard(context),
                               ),
-                            ), // PerimeterWaveWidget + Obx
-                          ), // Flexible
+                            ),
+                          ),
 
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 10),
 
-                          // ═══ RIGHT: Respiración / Neuroarmonía + Lissajous 3D ═══
+                          // ═══ RIGHT: Inline Living Experiences + Patrón Armónico 3D ═══
                           Flexible(
                             flex: 1,
                             child: Column(
                               children: [
                                 Expanded(
-                                  child: SingleChildScrollView(
-                                    child: Column(
-                                      children: [
-                                        CircuitNode(
-                                          child: _buildPanel(
-                                            '${GeneratorTranslationConstants.breathing.tr} / ${GeneratorTranslationConstants.neuroharmony.tr}',
-                                            Column(
-                                              children: [
-                                                NeomBreathControlPanel(),
-                                                const SizedBox(height: 8),
-                                                NeomNeuroStateControlPanel(),
-                                              ],
-                                            ),
-                                            helpTooltip:
-                                                '${GeneratorTranslationConstants.helpBreathing.tr}\n\n${GeneratorTranslationConstants.helpNeuroState.tr}',
-                                          ),
-                                        ),
-                                        const SizedBox(height: 12),
-                                        CircuitNode(
-                                          child: _buildPanel(
-                                            GeneratorTranslationConstants
-                                                .coherenceMeter
-                                                .tr,
-                                            _buildCoherence(context),
-                                            helpTooltip:
-                                                GeneratorTranslationConstants
-                                                    .helpCoherence
-                                                    .tr,
-                                          ),
-                                        ),
-                                      ],
+                                  child: CircuitNode(
+                                    child: ChamberInlineExperiencesPanel(
+                                      controller: controller,
                                     ),
                                   ),
                                 ),
                                 const SizedBox(height: 8),
-                                // Lissajous 3D — pinned at bottom, outside CircuitNode
+                                // Lissajous 3D — pinned at bottom, symmetric with Left Lissajous 2D
                                 Obx(
                                   () => PerimeterWaveWidget(
                                     isActive:
@@ -344,20 +300,21 @@ class NeomGeneratorWebPage extends StatelessWidget {
                                     engine: controller.painterEngine,
                                     primaryColor: Colors.purpleAccent,
                                     secondaryColor: AppColor.bondiBlue,
-                                    amplitude: 5,
+                                    amplitude: 4,
                                     strokeWidth: 1.0,
                                     child: _buildPanel(
                                       GeneratorTranslationConstants
                                           .lissajous
                                           .tr,
                                       SizedBox(
-                                        height: 180,
+                                        height: 112,
                                         child: Lissajous3DWidget(
                                           engine: controller.painterEngine,
                                           baseColor: AppColor.getAccentColor(),
                                           respectReducedMotion: false,
                                         ),
                                       ),
+                                      compact: true,
                                       helpTooltip: GeneratorTranslationConstants
                                           .helpLissajous
                                           .tr,
@@ -380,17 +337,17 @@ class NeomGeneratorWebPage extends StatelessWidget {
   Widget _buildPrimaryDashboard(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Maximize the centerpiece circular controller: voice mic now sits
-        // compactly between Root Frequency & Binaural Beat, and session time
-        // lives in the lower session toolbar so the dial claims the full hero area.
+        // Fit the full instrument deck cleanly into one desktop viewport
+        // without requiring scroll-down on 1440x900 or 1366x768, while
+        // remaining safely scrollable under 2x accessibility text scale.
         final dialSize = min(
-          constraints.maxWidth * 0.82,
-          constraints.maxHeight * 0.56,
-        ).clamp(280.0, 460.0);
-        final scopeHeight = (constraints.maxHeight * .18).clamp(110.0, 155.0);
+          constraints.maxWidth * 0.74,
+          constraints.maxHeight * 0.42,
+        ).clamp(280.0, 368.0);
+        final scopeHeight = (constraints.maxHeight * 0.145).clamp(84.0, 118.0);
         return SingleChildScrollView(
           key: const ValueKey('chamber-web-primary-scroll'),
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+          padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
           child: Column(
             children: [
               ChamberFeedback(
@@ -405,8 +362,8 @@ class NeomGeneratorWebPage extends StatelessWidget {
                   children: [
                     _buildCircularSliders(context, size: dialSize),
                     Positioned(
-                      top: 6,
-                      right: 6,
+                      top: 4,
+                      right: 4,
                       child: ChamberDialFullscreenButton(
                         controller: controller,
                       ),
@@ -414,42 +371,33 @@ class NeomGeneratorWebPage extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               _buildFrequencyDisplays(context),
               _buildMicWaveform(),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               _buildFrequencyPainter(),
               _buildBinauralBeatPainter(),
               const SizedBox(height: 4),
               KeyedSubtree(
                 key: const ValueKey('chamber-web-oscilloscope'),
-                child: _buildPanel(
-                  GeneratorTranslationConstants.neuroHarmonicOscilloscope.tr,
-                  _buildOscilloscope(context, height: scopeHeight),
-                  helpTooltip:
-                      GeneratorTranslationConstants.helpOscilloscope.tr,
-                ),
+                child: _buildOscilloscopeCard(context, height: scopeHeight),
               ),
-              const SizedBox(height: 8),
-              _buildFreqBeatSliders(),
-              _buildOctaveSelector(),
               const SizedBox(height: 6),
-              ChamberPropiarmoniaBar(controller: controller),
-              ChamberExperiencesSpotlight(controller: controller),
+              _buildSlidersAndOctaveRow(context),
+              ChamberPropiarmoniaBar(controller: controller, compact: true),
               const SizedBox(height: 6),
               Wrap(
                 key: const ValueKey('chamber-web-primary-actions'),
                 alignment: WrapAlignment.center,
                 crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 14,
-                runSpacing: 6,
+                spacing: 10,
+                runSpacing: 4,
                 children: [
                   ChamberPracticeClock(controller: controller, compact: true),
                   ChamberPracticeToolbar(controller: controller, compact: true),
+                  _buildCompactStatusPill(),
                 ],
               ),
-              const SizedBox(height: 4),
-              _buildSessionStatus(),
             ],
           ),
         );
@@ -538,9 +486,14 @@ class NeomGeneratorWebPage extends StatelessWidget {
   }
 
   /// Reusable panel container with title header.
-  Widget _buildPanel(String title, Widget content, {String? helpTooltip}) {
+  Widget _buildPanel(
+    String title,
+    Widget content, {
+    String? helpTooltip,
+    bool compact = false,
+  }) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.all(compact ? 8 : 12),
       decoration: BoxDecoration(
         color: Colors.black.withAlpha(80),
         borderRadius: BorderRadius.circular(12),
@@ -548,15 +501,18 @@ class NeomGeneratorWebPage extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
               Expanded(
                 child: Text(
                   title.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white54,
-                    fontSize: 11,
+                    fontSize: 10.5,
                     letterSpacing: 1.2,
                     fontWeight: FontWeight.w600,
                   ),
@@ -578,7 +534,7 @@ class NeomGeneratorWebPage extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: compact ? 4 : 8),
           content,
         ],
       ),
@@ -797,147 +753,227 @@ class NeomGeneratorWebPage extends StatelessWidget {
     );
   });
 
-  Widget _buildOscilloscope(BuildContext context, {required double height}) {
-    return Column(
-      children: [
-        SizedBox(
-          height: height,
-          width: double.infinity,
-          child: Stack(
+  /// Compact Oscilloscope card with TIME control & Fullscreen icon inline in header.
+  Widget _buildOscilloscopeCard(BuildContext context, {required double height}) {
+    final largeText = MediaQuery.textScalerOf(context).scale(12) > 18;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 6, 8, 8),
+      decoration: BoxDecoration(
+        color: Colors.black.withAlpha(80),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColor.bondiBlue.withAlpha(40)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
             children: [
-              Positioned.fill(
-                child: Obx(() {
-                  final playing = controller.isPlaying.value;
-                  final timeScale = controller.oscTimeScale.value;
-                  return SignalPaint(
-                    active: playing,
-                    respectReducedMotion: false,
-                    builder: (repaint) => OscilloscopePainter(
-                      engine: controller.painterEngine,
-                      repaint: repaint,
-                      signalColor: AppColor.bondiBlue,
-                      gridColor: Colors.white12,
-                      timeScale: timeScale,
-                    ),
-                  );
-                }),
+              Expanded(
+                child: Text(
+                  GeneratorTranslationConstants.neuroHarmonicOscilloscope.tr
+                      .toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white54,
+                    fontSize: 10,
+                    letterSpacing: 1.1,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
-              Positioned(
-                left: 6,
-                top: 6,
-                right: 6,
-                child: Align(
-                  alignment: Alignment.topLeft,
-                  child: Obx(
-                    () => OscilloscopeNoteBadge(
-                      key: const ValueKey('chamber-web-osc-note'),
-                      frequencyHz: controller.currentFreq.value,
-                      beatHz: controller.currentBeat.value,
+              if (!largeText) ...[
+                const Icon(Icons.speed, color: Colors.white24, size: 12),
+                SizedBox(
+                  width: 82,
+                  height: 22,
+                  child: SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      trackHeight: 2,
+                      thumbShape: const RoundSliderThumbShape(
+                        enabledThumbRadius: 4.5,
+                      ),
+                      overlayShape: const RoundSliderOverlayShape(
+                        overlayRadius: 9,
+                      ),
+                    ),
+                    child: Obx(
+                      () => Slider(
+                        value: controller.oscTimeScale.value,
+                        min: 0.15,
+                        max: 2.0,
+                        activeColor: AppColor.bondiBlue.withAlpha(140),
+                        inactiveColor: Colors.white10,
+                        onChanged: (v) => controller.oscTimeScale.value = v,
+                      ),
                     ),
                   ),
                 ),
+                Obx(
+                  () => Text(
+                    '${controller.oscTimeScale.value.toStringAsFixed(1)}x',
+                    style: const TextStyle(
+                      fontFamily: 'Courier',
+                      color: Colors.white38,
+                      fontSize: 9.5,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+              ],
+              Tooltip(
+                message: GeneratorTranslationConstants.helpOscilloscope.tr,
+                child: const Icon(
+                  Icons.info_outline,
+                  size: 13,
+                  color: Colors.white24,
+                ),
+              ),
+              const SizedBox(width: 2),
+              IconButton(
+                constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                padding: EdgeInsets.zero,
+                icon: const Icon(
+                  Icons.fullscreen,
+                  color: AppColor.bondiBlue,
+                  size: 17,
+                ),
+                onPressed: () => Sint.toNamed(
+                  AppRouteConstants.oscilloscopeFullscreen,
+                  arguments: controller.painterEngine,
+                ),
+                tooltip: 'Fullscreen',
               ),
             ],
           ),
-        ),
-        Row(
-          children: [
-            const SizedBox(width: 8),
-            Icon(Icons.speed, color: Colors.white24, size: 14),
-            const SizedBox(width: 4),
-            const Text(
-              'TIME',
-              style: TextStyle(
-                color: Colors.white24,
-                fontSize: 9,
-                letterSpacing: 1,
-              ),
-            ),
-            SizedBox(
-              width: 120,
-              child: Obx(
-                () => Slider(
-                  value: controller.oscTimeScale.value,
-                  min: 0.15,
-                  max: 2.0,
-                  activeColor: AppColor.bondiBlue.withAlpha(100),
-                  inactiveColor: Colors.white10,
-                  onChanged: (v) => controller.oscTimeScale.value = v,
+          const SizedBox(height: 4),
+          SizedBox(
+            height: height,
+            width: double.infinity,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Obx(() {
+                    final playing = controller.isPlaying.value;
+                    final timeScale = controller.oscTimeScale.value;
+                    return SignalPaint(
+                      active: playing,
+                      respectReducedMotion: false,
+                      builder: (repaint) => OscilloscopePainter(
+                        engine: controller.painterEngine,
+                        repaint: repaint,
+                        signalColor: AppColor.bondiBlue,
+                        gridColor: Colors.white12,
+                        timeScale: timeScale,
+                      ),
+                    );
+                  }),
                 ),
-              ),
-            ),
-            Obx(
-              () => Text(
-                '${controller.oscTimeScale.value.toStringAsFixed(2)}x',
-                style: const TextStyle(
-                  fontFamily: 'Courier',
-                  color: Colors.white30,
-                  fontSize: 9,
-                ),
-              ),
-            ),
-            const Spacer(),
-            IconButton(
-              icon: const Icon(
-                Icons.fullscreen,
-                color: AppColor.bondiBlue,
-                size: 18,
-              ),
-              onPressed: () => Sint.toNamed(
-                AppRouteConstants.oscilloscopeFullscreen,
-                arguments: controller.painterEngine,
-              ),
-              tooltip: 'Fullscreen',
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  /// Frequency + Binaural Beat sliders above their textboxes.
-  Widget _buildFreqBeatSliders() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Row(
-        children: [
-          // Frequency slider
-          Expanded(
-            child: Obx(
-              () => Slider(
-                value: controller.currentFreq.value.clamp(
-                  NeomGeneratorConstants.frequencyMin.toDouble(),
-                  NeomGeneratorConstants.frequencyLimit.toDouble(),
-                ),
-                min: NeomGeneratorConstants.frequencyMin.toDouble(),
-                max: NeomGeneratorConstants.frequencyLimit.toDouble(),
-                activeColor: AppColor.bondiBlue,
-                inactiveColor: Colors.white12,
-                onChanged: (val) => controller.setFrequency(val),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          // Binaural Beat slider (reversed: right-to-left, high→low)
-          Expanded(
-            child: Directionality(
-              textDirection: TextDirection.rtl,
-              child: Obx(
-                () => Slider(
-                  value: controller.currentBeat.value.clamp(
-                    0.0,
-                    NeomGeneratorConstants.binauralBeatMax.toDouble(),
+                Positioned(
+                  left: 6,
+                  top: 6,
+                  right: 6,
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: Obx(
+                      () => OscilloscopeNoteBadge(
+                        key: const ValueKey('chamber-web-osc-note'),
+                        frequencyHz: controller.currentFreq.value,
+                        beatHz: controller.currentBeat.value,
+                      ),
+                    ),
                   ),
-                  min: 0.0,
-                  max: NeomGeneratorConstants.binauralBeatMax.toDouble(),
-                  activeColor: Colors.purpleAccent,
-                  inactiveColor: Colors.white12,
-                  onChanged: (val) => controller.setBinauralBeat(beat: val),
                 ),
-              ),
+              ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Combines slim Freq slider, inline Octave selector, and Beat slider in one
+  /// compact row on desktop (stacks safely on narrow or 2x text).
+  Widget _buildSlidersAndOctaveRow(BuildContext context) {
+    final sliderTheme = SliderTheme.of(context).copyWith(
+      trackHeight: 2.5,
+      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
+      overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
+    );
+
+    final freqSlider = SizedBox(
+      height: 28,
+      child: Obx(
+        () => Slider(
+          value: controller.currentFreq.value.clamp(
+            NeomGeneratorConstants.frequencyMin.toDouble(),
+            NeomGeneratorConstants.frequencyLimit.toDouble(),
+          ),
+          min: NeomGeneratorConstants.frequencyMin.toDouble(),
+          max: NeomGeneratorConstants.frequencyLimit.toDouble(),
+          activeColor: AppColor.bondiBlue,
+          inactiveColor: Colors.white12,
+          onChanged: (val) => controller.setFrequency(val),
+        ),
+      ),
+    );
+
+    final beatSlider = SizedBox(
+      height: 28,
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Obx(
+          () => Slider(
+            value: controller.currentBeat.value.clamp(
+              0.0,
+              NeomGeneratorConstants.binauralBeatMax.toDouble(),
+            ),
+            min: 0.0,
+            max: NeomGeneratorConstants.binauralBeatMax.toDouble(),
+            activeColor: Colors.purpleAccent,
+            inactiveColor: Colors.white12,
+            onChanged: (val) => controller.setBinauralBeat(beat: val),
+          ),
+        ),
+      ),
+    );
+
+    final octave = _buildOctaveSelector();
+
+    return SliderTheme(
+      data: sliderTheme,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final stacked =
+              constraints.maxWidth < 460 ||
+              MediaQuery.textScalerOf(context).scale(12) > 18;
+          if (stacked) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: freqSlider),
+                    const SizedBox(width: 8),
+                    Expanded(child: beatSlider),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                octave,
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(flex: 3, child: freqSlider),
+              const SizedBox(width: 8),
+              SizedBox(width: 176, child: octave),
+              const SizedBox(width: 8),
+              Expanded(flex: 3, child: beatSlider),
+            ],
+          );
+        },
       ),
     );
   }
@@ -951,8 +987,8 @@ class NeomGeneratorWebPage extends StatelessWidget {
     ),
   );
 
-  /// INCIENSO session status bar: neuro state, incienso count and coherence.
-  Widget _buildSessionStatus() {
+  /// Compact inline NeuroState + Coherence pill placed next to session toolbar.
+  Widget _buildCompactStatusPill() {
     return Obx(
       () => VisualAnimation(
         active: controller.isPlaying.value,
@@ -960,13 +996,13 @@ class NeomGeneratorWebPage extends StatelessWidget {
         frameInterval: const Duration(seconds: 1),
         builder: (context, clock, child) => AnimatedBuilder(
           animation: clock,
-          builder: (_, _) => _buildSessionStatusBody(),
+          builder: (_, _) => _buildCompactStatusPillBody(),
         ),
       ),
     );
   }
 
-  Widget _buildSessionStatusBody() {
+  Widget _buildCompactStatusPillBody() {
     return Obx(() {
       final playing = controller.isPlaying.value;
       final state = controller.neuroState.value;
@@ -984,94 +1020,81 @@ class NeomGeneratorWebPage extends StatelessWidget {
       };
       final stateColor = playing
           ? (stateColors[state] ?? AppColor.bondiBlue)
-          : Colors.white24;
+          : Colors.white38;
 
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: playing ? stateColor.withAlpha(10) : Colors.white.withAlpha(3),
-          borderRadius: BorderRadius.circular(10),
+          color: playing ? stateColor.withAlpha(18) : Colors.white.withAlpha(6),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: playing
-                ? stateColor.withAlpha(40)
-                : Colors.white.withAlpha(8),
+                ? stateColor.withAlpha(70)
+                : Colors.white.withAlpha(14),
           ),
         ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            // State indicator dot
             Container(
-              width: 8,
-              height: 8,
+              width: 7,
+              height: 7,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: playing ? stateColor : Colors.white12,
-                boxShadow: playing
-                    ? [
-                        BoxShadow(
-                          color: stateColor.withAlpha(80),
-                          blurRadius: 6,
-                        ),
-                      ]
-                    : null,
+                color: playing ? stateColor : Colors.white24,
               ),
             ),
-            const SizedBox(width: 10),
-            // State name
+            const SizedBox(width: 6),
             Text(
               playing ? state.nameKey.tr.toUpperCase() : '—',
               style: TextStyle(
-                color: playing ? stateColor : Colors.white24,
+                color: playing ? stateColor : Colors.white38,
                 fontFamily: 'Courier',
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 1,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
               ),
             ),
-            const Spacer(),
-            // Breath cycles
             if (playing && breathCycles > 0) ...[
-              Icon(Icons.air, size: 12, color: stateColor.withAlpha(120)),
-              const SizedBox(width: 4),
+              const SizedBox(width: 8),
+              Icon(Icons.air, size: 11, color: stateColor.withAlpha(160)),
+              const SizedBox(width: 2),
               Text(
                 '$breathCycles',
                 style: TextStyle(
                   fontFamily: 'Courier',
                   fontSize: 10,
-                  color: stateColor.withAlpha(160),
+                  color: stateColor.withAlpha(190),
                 ),
               ),
-              const SizedBox(width: 12),
             ],
-            // Incienso count
             if (playing && incCount > 0) ...[
+              const SizedBox(width: 8),
               Icon(
                 Icons.local_fire_department,
-                size: 12,
-                color: const Color(0xFFFF6D00).withAlpha(160),
+                size: 11,
+                color: const Color(0xFFFF6D00).withAlpha(180),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 2),
               Text(
                 '$incCount',
                 style: TextStyle(
                   fontFamily: 'Courier',
                   fontSize: 10,
-                  color: const Color(0xFFFF6D00).withAlpha(160),
+                  color: const Color(0xFFFF6D00).withAlpha(180),
                 ),
               ),
-              const SizedBox(width: 12),
             ],
-            // Coherence
             if (playing) ...[
+              const SizedBox(width: 8),
               Text(
                 '${(coherence * 100).toInt()}%',
                 style: TextStyle(
                   fontFamily: 'Courier',
                   fontSize: 10,
-                  color: stateColor.withAlpha(140),
+                  color: stateColor.withAlpha(180),
                 ),
               ),
-              const SizedBox(width: 12),
             ],
           ],
         ),
@@ -1090,20 +1113,9 @@ class NeomGeneratorWebPage extends StatelessWidget {
     ),
   );
 
-  Widget _buildCoherence(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: coherenceMeter(controller.painterEngine),
-        ),
-      ],
-    );
-  }
-
   Widget _buildLissajous(BuildContext context) {
     return SizedBox(
-      height: 140,
+      height: 112,
       width: double.infinity,
       child: Obx(
         () => SignalPaint(
@@ -1114,6 +1126,163 @@ class NeomGeneratorWebPage extends StatelessWidget {
             repaint: repaint,
             color: AppColor.bondiBlue,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Minimalist 2-tab Left Column control deck combining Audio
+/// (Modulación + Espacialidad) and Practice (Respiración + Neuroarmonía/Inciensos)
+/// so the Right Column stays dedicated to inline Living Experiences.
+class _ChamberControlDeck extends StatefulWidget {
+  @override
+  State<_ChamberControlDeck> createState() => _ChamberControlDeckState();
+}
+
+class _ChamberControlDeckState extends State<_ChamberControlDeck> {
+  int _selectedTab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final isEs = (Sint.locale?.languageCode ?? 'es') == 'es';
+    final helpTooltip = _selectedTab == 0
+        ? '${GeneratorTranslationConstants.helpModulation.tr}\n\n${GeneratorTranslationConstants.helpSpatiality.tr}'
+        : '${GeneratorTranslationConstants.helpBreathing.tr}\n\n${GeneratorTranslationConstants.helpNeuroState.tr}';
+
+    return Container(
+      key: const ValueKey('chamber-web-control-deck'),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.black.withAlpha(80),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColor.bondiBlue.withAlpha(40)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.05),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.white10),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _tabPill(
+                          key: const ValueKey('chamber-deck-tab-sound'),
+                          index: 0,
+                          label: isEs ? 'Sonido' : 'Sound',
+                          icon: Icons.graphic_eq_rounded,
+                        ),
+                      ),
+                      const SizedBox(width: 3),
+                      Expanded(
+                        child: _tabPill(
+                          key: const ValueKey('chamber-deck-tab-practice'),
+                          index: 1,
+                          label: isEs ? 'Práctica' : 'Practice',
+                          icon: Icons.self_improvement_rounded,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Tooltip(
+                message: helpTooltip,
+                preferBelow: true,
+                showDuration: const Duration(seconds: 8),
+                child: const Padding(
+                  padding: EdgeInsets.only(left: 6),
+                  child: Icon(
+                    Icons.info_outline,
+                    size: 13,
+                    color: Colors.white24,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: SingleChildScrollView(
+              child: _selectedTab == 0
+                  ? const Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        NeomModulationControlPanel(),
+                        SizedBox(height: 8),
+                        NeomSpatialControlPanel(),
+                      ],
+                    )
+                  : const Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        NeomBreathControlPanel(),
+                        SizedBox(height: 8),
+                        NeomNeuroStateControlPanel(),
+                      ],
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tabPill({
+    required Key key,
+    required int index,
+    required String label,
+    required IconData icon,
+  }) {
+    final active = _selectedTab == index;
+    return InkWell(
+      key: key,
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => setState(() => _selectedTab = index),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        decoration: BoxDecoration(
+          color: active
+              ? AppColor.bondiBlue.withValues(alpha: 0.25)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: active
+                ? AppColor.bondiBlue.withValues(alpha: 0.65)
+                : Colors.transparent,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 13,
+              color: active ? Colors.white : Colors.white54,
+            ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: active ? Colors.white : Colors.white54,
+                  fontSize: 11,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

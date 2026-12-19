@@ -10,97 +10,131 @@ class NeomBreathControlPanel extends StatelessWidget {
   final NeomGeneratorController? controller;
   const NeomBreathControlPanel({super.key, this.controller});
 
+  SliderThemeData _slimSlider(BuildContext context) =>
+      SliderTheme.of(context).copyWith(
+        trackHeight: 2.5,
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 11),
+        activeTrackColor: const Color(0xFF80CBC4),
+        inactiveTrackColor: Colors.white12,
+        thumbColor: const Color(0xFF80CBC4),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final controller = this.controller ?? Sint.find<NeomGeneratorController>();
+    final control = controller ?? Sint.find<NeomGeneratorController>();
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.2),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white12),
-        ),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.03),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: SliderTheme(
+        data: _slimSlider(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            _header(GeneratorTranslationConstants.breathing.tr),
-
-            const SizedBox(height: 12),
-
-            Obx(
-              () => DropdownButton<NeomBreathMode>(
-                value: controller.breathMode.value,
-                isExpanded: true,
-                itemHeight: null,
-                dropdownColor: Colors.black87,
-                underline: Container(height: 1, color: Colors.white12),
-                items: NeomBreathMode.values.map((mode) {
-                  return DropdownMenuItem(
-                    value: mode,
-                    child: Text(
-                      mode.translationKey.tr,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontFamily: 'Courier',
-                      ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    GeneratorTranslationConstants.breathing.tr,
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
                     ),
-                  );
-                }).toList(),
-                onChanged: (v) {
-                  if (v != null) controller.setBreathMode(v);
-                },
+                  ),
+                ),
+                const Icon(Icons.air_rounded, size: 15, color: Colors.white38),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.04),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.white12),
+              ),
+              child: Obx(
+                () => DropdownButtonHideUnderline(
+                  child: DropdownButton<NeomBreathMode>(
+                    value: control.breathMode.value,
+                    isExpanded: true,
+                    itemHeight: null,
+                    dropdownColor: const Color(0xFF141624),
+                    icon: const Icon(
+                      Icons.expand_more,
+                      size: 16,
+                      color: Colors.white54,
+                    ),
+                    items: NeomBreathMode.values.map((mode) {
+                      return DropdownMenuItem(
+                        value: mode,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Text(
+                            mode.translationKey.tr,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (v) {
+                      if (v != null) control.setBreathMode(v);
+                    },
+                  ),
+                ),
               ),
             ),
-
-            const SizedBox(height: 12),
-
-            Obx(
-              () => ChamberParameterLabel(
-                GeneratorTranslationConstants.breathRateControl.tr,
-                controller.breathRate.value.toStringAsFixed(1),
-              ),
-            ),
-
-            Obx(
-              () => Slider(
-                min: 3,
-                max: 12,
-                value: controller.breathRate.value,
-                onChanged: controller.setBreathRate,
-              ),
-            ),
-
-            Obx(
-              () => ChamberParameterLabel(
-                GeneratorTranslationConstants.breathDepthControl.tr,
-                "${(controller.breathDepth.value * 100).round()}%",
-              ),
-            ),
-
-            Obx(
-              () => Slider(
-                min: 0,
-                max: 1,
-                value: controller.breathDepth.value,
-                onChanged: controller.setBreathDepth,
-              ),
-            ),
+            Obx(() {
+              if (control.breathMode.value == NeomBreathMode.off) {
+                return const SizedBox.shrink();
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 6),
+                  ChamberParameterLabel(
+                    GeneratorTranslationConstants.breathRateControl.tr,
+                    '${control.breathRate.value.toStringAsFixed(1)} rpm',
+                  ),
+                  SizedBox(
+                    height: 26,
+                    child: Slider(
+                      min: 3,
+                      max: 12,
+                      value: control.breathRate.value,
+                      onChanged: control.setBreathRate,
+                    ),
+                  ),
+                  ChamberParameterLabel(
+                    GeneratorTranslationConstants.breathDepthControl.tr,
+                    '${(control.breathDepth.value * 100).round()}%',
+                  ),
+                  SizedBox(
+                    height: 26,
+                    child: Slider(
+                      min: 0,
+                      max: 1,
+                      value: control.breathDepth.value,
+                      onChanged: control.setBreathDepth,
+                    ),
+                  ),
+                ],
+              );
+            }),
           ],
         ),
       ),
     );
   }
-
-  Widget _header(String text) => Text(
-    text,
-    style: const TextStyle(
-      color: Colors.white70,
-      fontSize: 11,
-      letterSpacing: 1.5,
-      fontWeight: FontWeight.w600,
-    ),
-  );
 }

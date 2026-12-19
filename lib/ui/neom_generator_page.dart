@@ -138,7 +138,7 @@ class NeomGeneratorPage extends StatelessWidget {
                 ChamberPracticeClock(controller: controller, compact: true),
                 const SizedBox(height: 4),
                 ChamberPracticeToolbar(controller: controller, compact: true),
-                ChamberPropiarmoniaBar(controller: controller),
+                ChamberPropiarmoniaBar(controller: controller, compact: true),
                 ChamberExperiencesSpotlight(controller: controller),
                 const SizedBox(height: 4),
                 _experiences(controller),

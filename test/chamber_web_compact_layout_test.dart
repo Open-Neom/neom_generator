@@ -324,4 +324,35 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets(
+    'Web dashboard fits without scrolling on 1440x900 and shows inline right experiences + 2-tab left deck',
+    (tester) async {
+      await mount(tester, const Size(1440, 900));
+      expect(tester.takeException(), isNull);
+
+      // Right column shows live inline experiences immediately without extra navigation.
+      final inlineExp = find.byKey(
+        const ValueKey('chamber-web-inline-experiences'),
+      );
+      expect(inlineExp.hitTestable(), findsOneWidget);
+      expect(find.text('Espacio 3D'), findsWidgets);
+      expect(find.text('NeuroFlocking'), findsOneWidget);
+
+      // Bottom-most center action bar fits completely inside the 900px viewport (zero slide-down).
+      final actions = find.byKey(const ValueKey('chamber-web-primary-actions'));
+      expect(actions.hitTestable(), findsOneWidget);
+      expect(tester.getRect(actions).bottom, lessThanOrEqualTo(900.0));
+
+      // Left minimalist 2-tab deck switches cleanly between Sonido and Práctica.
+      final practiceTab = find.byKey(const ValueKey('chamber-deck-tab-practice'));
+      expect(practiceTab.hitTestable(), findsOneWidget);
+      await tester.tap(practiceTab);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('INCIENSOS'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }

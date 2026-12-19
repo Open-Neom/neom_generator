@@ -34,150 +34,148 @@ class _NeomNeuroStateControlPanelState
   Widget build(BuildContext context) {
     final controller = Sint.find<NeomGeneratorController>();
     final locale = Sint.locale?.languageCode ?? 'es';
+    final current = _selectedFilter;
+    final color = _stateColors[current] ?? AppColor.bondiBlue;
+    final related = InciensoCatalog.all
+        .where((i) => i.targetState == current)
+        .toList();
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.25),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.white12),
-        ),
-        child: Builder(
-          builder: (context) {
-            final current = _selectedFilter;
-            final color = _stateColors[current] ?? AppColor.bondiBlue;
-            final related = InciensoCatalog.all
-                .where((i) => i.targetState == current)
-                .toList();
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // ── State dropdown ──
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      GeneratorTranslationConstants.neuroharmony.tr
-                          .toUpperCase(),
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 11,
-                        letterSpacing: 1.6,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: color.withValues(alpha: 0.4),
-                          width: 0.5,
-                        ),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<NeomNeuroState>(
-                          value: current,
-                          isExpanded: true,
-                          itemHeight: null,
-                          dropdownColor: const Color(0xFF1A1A2E),
-                          icon: Icon(Icons.expand_more, size: 18, color: color),
-                          items: NeomNeuroState.values.map((state) {
-                            return DropdownMenuItem(
-                              value: state,
-                              child: Text(
-                                state.nameKey.tr,
-                                style: TextStyle(
-                                  color: _stateColors[state] ?? Colors.white70,
-                                  fontFamily: 'Courier',
-                                  fontSize: 13,
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                          onChanged: (v) {
-                            if (v != null) setState(() => _selectedFilter = v);
-                          },
-                        ),
-                      ),
-                    ),
-                  ],
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.03),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  GeneratorTranslationConstants.neuroharmony.tr.toUpperCase(),
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 10.5,
+                    letterSpacing: 1.3,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-
-                // ── INCIENSO section ──
-                if (related.isNotEmpty) ...[
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.local_fire_department,
-                        size: 13,
-                        color: color.withValues(alpha: 0.7),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'INCIENSO',
-                          style: TextStyle(
-                            color: color.withValues(alpha: 0.7),
-                            fontSize: 10,
-                            letterSpacing: 1.5,
-                            fontWeight: FontWeight.w600,
-                          ),
+              ),
+              Tooltip(
+                message: GeneratorTranslationConstants.helpIncienso.tr,
+                preferBelow: true,
+                showDuration: const Duration(seconds: 8),
+                child: Icon(
+                  Icons.info_outline,
+                  size: 13,
+                  color: color.withValues(alpha: 0.5),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: color.withValues(alpha: 0.35),
+                width: 0.7,
+              ),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<NeomNeuroState>(
+                value: current,
+                isExpanded: true,
+                itemHeight: null,
+                dropdownColor: const Color(0xFF141624),
+                icon: Icon(Icons.expand_more, size: 16, color: color),
+                items: NeomNeuroState.values.map((state) {
+                  return DropdownMenuItem(
+                    value: state,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Text(
+                        state.nameKey.tr,
+                        style: TextStyle(
+                          color: _stateColors[state] ?? Colors.white70,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      Tooltip(
-                        message: GeneratorTranslationConstants.helpIncienso.tr,
-                        preferBelow: true,
-                        showDuration: const Duration(seconds: 8),
-                        child: Icon(
-                          Icons.info_outline,
-                          size: 12,
-                          color: color.withValues(alpha: 0.4),
-                        ),
-                      ),
-                    ],
+                    ),
+                  );
+                }).toList(),
+                onChanged: (v) {
+                  if (v != null) setState(() => _selectedFilter = v);
+                },
+              ),
+            ),
+          ),
+          if (related.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(
+                  Icons.local_fire_department,
+                  size: 12,
+                  color: color.withValues(alpha: 0.75),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  'INCIENSOS',
+                  style: TextStyle(
+                    color: color.withValues(alpha: 0.75),
+                    fontSize: 9.5,
+                    letterSpacing: 1.2,
+                    fontWeight: FontWeight.w700,
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: related.map((incienso) {
-                      final name = incienso.getName(locale);
-                      return OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          foregroundColor: color,
-                          padding: const EdgeInsets.all(10),
-                          side: BorderSide(color: color.withValues(alpha: .3)),
-                        ),
-                        onPressed: () => InciensoDetailSheet.show(
-                          context,
-                          incienso,
-                          () => controller.loadIncienso(incienso),
-                        ),
-                        icon: Icon(
-                          InciensoIcons.resolve(incienso.iconCodePoint),
-                          size: 16,
-                        ),
-                        label: Text(
-                          incienso.isPro ? '$name · PRO' : name,
-                          textAlign: TextAlign.center,
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ],
+                ),
               ],
-            );
-          },
-        ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 5,
+              runSpacing: 5,
+              children: related.map((incienso) {
+                final name = incienso.getName(locale);
+                return OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    foregroundColor: color,
+                    backgroundColor: color.withValues(alpha: 0.06),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 5,
+                    ),
+                    side: BorderSide(color: color.withValues(alpha: .28)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  onPressed: () => InciensoDetailSheet.show(
+                    context,
+                    incienso,
+                    () => controller.loadIncienso(incienso),
+                  ),
+                  icon: Icon(
+                    InciensoIcons.resolve(incienso.iconCodePoint),
+                    size: 13.5,
+                  ),
+                  label: Text(
+                    incienso.isPro ? '$name · PRO' : name,
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+        ],
       ),
     );
   }
