@@ -314,11 +314,11 @@ class _ChamberCenterPortalDialState extends State<ChamberCenterPortalDial> {
                     },
                   ),
 
-                  // Layer 2: Center Symbol Play/Stop Orb (classic OM in Cybernetic,
-                  // chosen glowing sacred glyph + chakra colors in Living themes)
+                  // Layer 2: Center Symbol Play/Stop Orb (prominent glowing OM in Cybernetic
+                  // or any chosen sacred glyph + chakra colors scaled generously inside the portal)
                   _CenterSymbolButton(
                     controller: controller,
-                    iconSize: (size * 0.17).clamp(44.0, 72.0),
+                    iconSize: (size * 0.23).clamp(54.0, 118.0),
                     pulseEnabled: widget.pulseCenter,
                     symbolGlyph: customSymbol ? preset.centerGlyph : null,
                     accentColor: (isLiving || customSymbol) ? glow : null,

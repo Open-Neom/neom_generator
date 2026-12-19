@@ -30,6 +30,7 @@ import '../widgets/camara_neom_tutorial.dart';
 import '../widgets/chamber_center_portal.dart';
 import '../widgets/chamber_controls.dart';
 import '../widgets/chamber_inline_experiences_panel.dart';
+import '../widgets/chamber_post_session_invite_dialog.dart';
 import '../widgets/chamber_practice_tools.dart';
 import '../widgets/chamber_propiarmonia_and_experiences_bar.dart';
 import '../widgets/chamber_settings_sheet.dart';
@@ -138,24 +139,37 @@ class NeomGeneratorWebPage extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
             child: OutlinedButton.icon(
-              key: const ValueKey('chamber-web-experiences-cta'),
-              onPressed: () =>
-                  Sint.toNamed(AppRouteConstants.chamberExperiences),
+              key: const ValueKey('chamber-web-timeline-cta'),
+              onPressed: () {
+                unawaited(
+                  controller.stopRecording(applyDetectedFrequency: false),
+                );
+                Sint.offAllNamed(AppRouteConstants.home);
+              },
               style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.amberAccent,
-                backgroundColor: Colors.amberAccent.withValues(alpha: 0.12),
+                foregroundColor: Colors.white,
+                backgroundColor: AppColor.bondiBlue.withValues(alpha: 0.14),
                 side: BorderSide(
-                  color: Colors.amberAccent.withValues(alpha: 0.55),
+                  color: AppColor.bondiBlue.withValues(alpha: 0.50),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 visualDensity: VisualDensity.compact,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(18),
                 ),
               ),
-              icon: const Icon(Icons.auto_awesome, color: Colors.amberAccent, size: 16),
+              icon: const Icon(
+                Icons.explore_rounded,
+                color: Color(0xFF64FFDA),
+                size: 15,
+              ),
               label: Text(
-                GeneratorTranslationConstants.experiences.tr,
+                (Sint.locale?.languageCode ?? 'es') == 'es'
+                    ? 'Timeline'
+                    : 'Timeline',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 11.5,
@@ -213,7 +227,7 @@ class NeomGeneratorWebPage extends StatelessWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // ═══ LEFT: Minimalist 2-Tab Control Deck + Lissajous 2D ═══
+                          // ═══ LEFT: Minimalist Sound/Practice Deck + Oscilloscope + Lissajous 2D ═══
                           Flexible(
                             flex: 1,
                             child: Column(
@@ -221,6 +235,15 @@ class NeomGeneratorWebPage extends StatelessWidget {
                                 Expanded(
                                   child: CircuitNode(
                                     child: _ChamberControlDeck(),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                // Oscilloscope lives cleanly in the Left Column so the Center Portal can fill the hero stage
+                                KeyedSubtree(
+                                  key: const ValueKey('chamber-web-oscilloscope'),
+                                  child: _buildOscilloscopeCard(
+                                    context,
+                                    height: 94,
                                   ),
                                 ),
                                 const SizedBox(height: 8),
@@ -239,7 +262,7 @@ class NeomGeneratorWebPage extends StatelessWidget {
                                     child: _buildPanel(
                                       'LISSAJOUS',
                                       SizedBox(
-                                        height: 112,
+                                        height: 96,
                                         child: _buildLissajous(context),
                                       ),
                                       compact: true,
@@ -306,7 +329,7 @@ class NeomGeneratorWebPage extends StatelessWidget {
                                           .lissajous
                                           .tr,
                                       SizedBox(
-                                        height: 112,
+                                        height: 96,
                                         child: Lissajous3DWidget(
                                           engine: controller.painterEngine,
                                           baseColor: AppColor.getAccentColor(),
@@ -336,14 +359,13 @@ class NeomGeneratorWebPage extends StatelessWidget {
   Widget _buildPrimaryDashboard(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Fit the full instrument deck cleanly into one desktop viewport
-        // without requiring scroll-down on 1440x900 or 1366x768, while
-        // remaining safely scrollable under 2x accessibility text scale.
+        // With the Oscilloscope living cleanly in the Left Column, the Center
+        // Portal Dial claims the full centerpiece stage (zero wasted space,
+        // zero slide-down on standard desktop viewports).
         final dialSize = min(
-          constraints.maxWidth * 0.74,
-          constraints.maxHeight * 0.42,
-        ).clamp(280.0, 368.0);
-        final scopeHeight = (constraints.maxHeight * 0.145).clamp(84.0, 118.0);
+          constraints.maxWidth * 0.88,
+          constraints.maxHeight * 0.64,
+        ).clamp(280.0, 520.0);
         return SingleChildScrollView(
           key: const ValueKey('chamber-web-primary-scroll'),
           padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
@@ -358,19 +380,27 @@ class NeomGeneratorWebPage extends StatelessWidget {
                 controller: controller,
                 size: dialSize,
                 dialKey: const ValueKey('chamber-web-dial'),
-                onPlayToggle: () => controller.playStopPreview(),
+                onPlayToggle: () async {
+                  final wasPlaying = controller.isPlaying.value;
+                  final elapsed = controller.sessionElapsed;
+                  await controller.playStopPreview();
+                  if (wasPlaying &&
+                      !controller.playbackRequested.value &&
+                      context.mounted) {
+                    await ChamberPostSessionInviteDialog.showIfEligible(
+                      context,
+                      controller,
+                      elapsed: elapsed,
+                    );
+                  }
+                },
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               _buildFrequencyDisplays(context),
               _buildMicWaveform(),
               const SizedBox(height: 4),
               _buildFrequencyPainter(),
               _buildBinauralBeatPainter(),
-              const SizedBox(height: 4),
-              KeyedSubtree(
-                key: const ValueKey('chamber-web-oscilloscope'),
-                child: _buildOscilloscopeCard(context, height: scopeHeight),
-              ),
               const SizedBox(height: 6),
               _buildSlidersAndOctaveRow(context),
               ChamberPropiarmoniaBar(controller: controller, compact: true),
@@ -651,9 +681,9 @@ class NeomGeneratorWebPage extends StatelessWidget {
                 ),
               ),
               if (!largeText) ...[
-                const Icon(Icons.speed, color: Colors.white24, size: 12),
+                const Icon(Icons.speed, color: Colors.white24, size: 11),
                 SizedBox(
-                  width: 82,
+                  width: 58,
                   height: 22,
                   child: SliderTheme(
                     data: SliderTheme.of(context).copyWith(
@@ -983,7 +1013,7 @@ class NeomGeneratorWebPage extends StatelessWidget {
 
   Widget _buildLissajous(BuildContext context) {
     return SizedBox(
-      height: 112,
+      height: 96,
       width: double.infinity,
       child: Obx(
         () => SignalPaint(

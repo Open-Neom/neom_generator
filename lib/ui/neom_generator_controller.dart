@@ -2743,6 +2743,10 @@ class NeomGeneratorController extends SintController
     }
   }
 
+  void selectOmSymbol() {
+    useCustomCenterSymbol.value = false;
+  }
+
   void resetToCyberneticOm() {
     centerVisualMode.value = null;
     useCustomCenterSymbol.value = false;

@@ -764,8 +764,8 @@ class ChamberPlaybackButton extends StatelessWidget {
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOut,
               constraints: BoxConstraints(
-                minWidth: ringSize.clamp(64.0, 112.0),
-                minHeight: ringSize.clamp(64.0, 112.0),
+                minWidth: ringSize.clamp(68.0, 152.0),
+                minHeight: ringSize.clamp(68.0, 152.0),
               ),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,

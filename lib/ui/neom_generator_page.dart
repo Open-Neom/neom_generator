@@ -30,6 +30,7 @@ import 'web/neom_generator_web_page.dart';
 import 'widgets/camara_neom_tutorial.dart';
 import 'widgets/chamber_center_portal.dart';
 import 'widgets/chamber_controls.dart';
+import 'widgets/chamber_post_session_invite_dialog.dart';
 import 'widgets/chamber_practice_tools.dart';
 import 'widgets/chamber_propiarmonia_and_experiences_bar.dart';
 import 'widgets/chamber_settings_sheet.dart';
@@ -104,11 +105,19 @@ class NeomGeneratorPage extends StatelessWidget {
                     pulseCenter: false,
                     onPlayToggle: () async {
                       final wasPlaying = controller.isPlaying.value;
+                      final elapsed = controller.sessionElapsed;
                       await controller.playStopPreview();
                       if (wasPlaying &&
                           !controller.playbackRequested.value &&
                           context.mounted) {
                         await _askForReview(context, controller);
+                        if (context.mounted) {
+                          await ChamberPostSessionInviteDialog.showIfEligible(
+                            context,
+                            controller,
+                            elapsed: elapsed,
+                          );
+                        }
                       }
                     },
                   ),

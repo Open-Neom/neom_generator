@@ -119,6 +119,11 @@ class _WebController extends SintController implements NeomGeneratorController {
   }
 
   @override
+  void selectOmSymbol() {
+    (fields[#useCustomCenterSymbol] as RxBool).value = false;
+  }
+
+  @override
   void resetToCyberneticOm() => setCenterVisualMode(null);
 
   @override
@@ -208,19 +213,21 @@ void main() {
           final dial = find.byKey(const ValueKey('chamber-web-dial'));
           expect(voice.hitTestable(), findsOneWidget);
           expect(play.hitTestable(), findsOneWidget);
+          expect(scope.hitTestable(), findsOneWidget);
           expect(tester.getRect(dial).top, lessThan(120));
           expect(
             tester.getRect(voice).top,
             greaterThanOrEqualTo(tester.getRect(dial).bottom),
           );
+          // Oscilloscope sits in the Left Column so the Center Dial claims the full hero stage.
           expect(
-            tester.getRect(scope).top,
-            greaterThan(tester.getRect(voice).bottom),
+            tester.getRect(scope).right,
+            lessThanOrEqualTo(tester.getRect(dial).left + 12),
           );
           expect(tester.getSize(play).shortestSide, greaterThanOrEqualTo(48));
           expect(tester.getSize(voice).shortestSide, greaterThanOrEqualTo(48));
           expect(tester.getSize(dial).height, greaterThanOrEqualTo(280));
-          expect(tester.getSize(dial).height, lessThanOrEqualTo(460));
+          expect(tester.getSize(dial).height, lessThanOrEqualTo(540));
           // Dial and center mic are horizontally centered inside the primary scroll column.
           final scrollRect = tester.getRect(
             find.byKey(const ValueKey('chamber-web-primary-scroll')),
@@ -410,7 +417,22 @@ void main() {
     (tester) async {
       final controller = await mount(tester, const Size(1440, 900));
 
-      // Starts in Cybernetic OM template (symbolGlyph == null -> classic OM icon).
+      // Center dial is now prominent (> 450px on 1440x900) with Timeline CTA (no redundant Web Experiencias CTA).
+      expect(
+        tester.getSize(find.byKey(const ValueKey('chamber-web-dial'))).height,
+        greaterThan(450),
+      );
+      expect(
+        find.byKey(const ValueKey('chamber-web-experiences-cta')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('chamber-web-timeline-cta')).hitTestable(),
+        findsOneWidget,
+      );
+
+      // Starts in Cybernetic OM template with OM chip first & selected by default.
+      expect(find.byKey(const ValueKey('portal-symbol-om-default')), findsOneWidget);
       expect(find.text('ॐ Cibernético'), findsWidgets);
       expect(
         tester
@@ -445,14 +467,45 @@ void main() {
       );
       expect(centerBtn.accentColor, isNotNull);
 
-      // Tap Cybernetic scene pill -> restores iconic OM template.
-      await tester.tap(find.byKey(const ValueKey('portal-scene-cybernetic')));
+      // Tap OM symbol chip -> restores OM glyph while keeping Espacio 3D active!
+      await tester.tap(find.byKey(const ValueKey('portal-symbol-om-default')));
       await tester.pump();
       expect(
         tester
             .widget<ChamberPlaybackButton>(find.byType(ChamberPlaybackButton))
             .symbolGlyph,
         isNull,
+      );
+      expect(
+        (controller.fields[#centerVisualMode] as Rxn<NeomAmbientVisualMode>)
+            .value,
+        NeomAmbientVisualMode.spatial3d,
+      );
+
+      // Tap Cybernetic scene pill -> restores iconic OM template.
+      await tester.tap(find.byKey(const ValueKey('portal-scene-cybernetic')));
+      await tester.pump();
+      expect(
+        (controller.fields[#centerVisualMode] as Rxn<NeomAmbientVisualMode>)
+            .value,
+        isNull,
+      );
+
+      // Stopping a session >= 10s invites the user to explore the Timeline.
+      controller.fields[#isPlaying].value = true;
+      controller.fields[#playbackRequested].value = true;
+      controller.fields[#sessionElapsed] = const Duration(seconds: 45);
+      await tester.pump();
+      await tester.tap(find.byType(ChamberPlaybackButton));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+        find.byKey(const ValueKey('chamber-post-session-timeline-invite')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('chamber-invite-explore-timeline')),
+        findsOneWidget,
       );
 
       await tester.pumpWidget(const SizedBox.shrink());

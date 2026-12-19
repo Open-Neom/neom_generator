@@ -296,12 +296,15 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
         ),
       ),
       (
-        key: const ValueKey('portal-scene-all'),
-        icon: Icons.auto_awesome_rounded,
-        label: isEs ? 'Catálogo →' : 'Catalog →',
-        color: Colors.amberAccent,
+        key: const ValueKey('portal-scene-breathing'),
+        icon: Icons.air_rounded,
+        label: isEs ? 'Respiración' : 'Breathing',
+        color: const Color(0xFF80CBC4),
         selected: false,
-        onTap: () => Sint.toNamed(AppRouteConstants.chamberExperiences),
+        onTap: () => Sint.toNamed(
+          AppRouteConstants.breathingFullscreen,
+          arguments: controller.painterEngine,
+        ),
       ),
     ];
 
@@ -378,10 +381,60 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
     required bool customSymbol,
     required NeomSoundscapePreset activePreset,
   }) {
+    final omSelected = !customSymbol;
     return Wrap(
       spacing: 4,
       runSpacing: 4,
       children: [
+        // Default first symbol: iconic OM (usable over Cybernetic OR any live visual!)
+        InkWell(
+          key: const ValueKey('portal-symbol-om-default'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => _safeCall(controller.selectOmSymbol),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: omSelected
+                  ? AppColor.bondiBlue.withValues(alpha: 0.28)
+                  : Colors.white.withValues(alpha: 0.04),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: omSelected
+                    ? AppColor.bondiBlue
+                    : AppColor.bondiBlue.withValues(alpha: 0.35),
+                width: omSelected ? 1.3 : 0.8,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'ॐ',
+                  style: TextStyle(
+                    color: omSelected ? Colors.white : AppColor.bondiBlue,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    'OM',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: omSelected ? Colors.white : Colors.white70,
+                      fontSize: 10,
+                      fontWeight:
+                          omSelected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
         for (final preset in NeomSoundscapeCatalog.all)
           Builder(
             builder: (_) {
