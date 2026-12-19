@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_sound/flutter_sound.dart';
 import 'package:neom_commons/utils/app_utilities.dart';
 import 'package:neom_commons/utils/constants/app_page_id_constants.dart';
@@ -161,6 +162,7 @@ class NeomGeneratorController extends SintController
   final RxBool showCircuitWave = true.obs;
   final RxBool showPerimeterWave = true.obs;
   final RxBool autoMeasureOmming = true.obs;
+  final RxBool cinemaMode = false.obs;
   final Rx<NeomAmbientVisualMode> preferredLivingVisualMode =
       NeomAmbientVisualMode.spatial3d.obs;
 
@@ -2693,6 +2695,19 @@ class NeomGeneratorController extends SintController
   NeomSoundscapePreset get activeCenterPortalPreset =>
       NeomSoundscapeCatalog.byId(centerPortalPresetId.value) ??
       NeomSoundscapeCatalog.thirdEyeOm;
+
+  void setCinemaMode(bool enabled) {
+    cinemaMode.value = enabled;
+    if (!kIsWeb) {
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(
+          enabled ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
+        ),
+      );
+    }
+  }
+
+  void toggleCinemaMode() => setCinemaMode(!cinemaMode.value);
 
   void setCenterVisualMode(NeomAmbientVisualMode? mode) {
     centerVisualMode.value = mode;

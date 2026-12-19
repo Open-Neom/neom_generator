@@ -4,7 +4,7 @@ import 'package:sint/sint.dart';
 
 import '../neom_generator_controller.dart';
 import '../soundscape/neom_soundscape_visual_registry.dart';
-import 'chamber_propiarmonia_and_experiences_bar.dart';
+import 'chamber_cinema_view.dart';
 
 /// Compact "Ajustes" sheet for Cámara Neom.
 ///
@@ -312,15 +312,15 @@ class ChamberDialFullscreenButton extends StatelessWidget {
 
     return Tooltip(
       message: isEs
-          ? 'Experiencia Viva 3D · Pantalla completa'
-          : 'Living 3D Experience · Fullscreen',
+          ? 'Modo Cinema · Pantalla completa inmersiva'
+          : 'Cinema Mode · Immersive fullscreen',
       child: Material(
         key: const ValueKey('chamber-dial-fullscreen-living'),
         color: Colors.black.withValues(alpha: 0.48),
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: () => launchChamberLivingExperience(controller),
+          onTap: () => setCinemaModeSafe(controller, true),
           child: Container(
             padding: EdgeInsets.symmetric(
               horizontal: compact ? 8 : 10,
@@ -350,7 +350,7 @@ class ChamberDialFullscreenButton extends StatelessWidget {
                 if (!compact) ...[
                   const SizedBox(width: 4),
                   const Text(
-                    '3D',
+                    'Cinema',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 11,

@@ -80,7 +80,16 @@ class _WebController extends SintController implements NeomGeneratorController {
     #ambientOmmingEnabled: false.obs,
     #ambientAirEnabled: false.obs,
     #ambientInstrumentEnabled: false.obs,
+    #cinemaMode: false.obs,
   };
+
+  @override
+  void setCinemaMode(bool enabled) {
+    (fields[#cinemaMode] as RxBool).value = enabled;
+  }
+
+  @override
+  void toggleCinemaMode() => setCinemaMode(!(fields[#cinemaMode] as RxBool).value);
 
   @override
   void setCenterVisualMode(NeomAmbientVisualMode? mode) {
@@ -507,6 +516,41 @@ void main() {
         find.byKey(const ValueKey('chamber-invite-explore-timeline')),
         findsOneWidget,
       );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'Fullscreen Cinema Mode removes all scientific/electronic chrome and keeps audio uninterrupted',
+    (tester) async {
+      final controller = await mount(tester, const Size(1440, 900));
+      controller.fields[#isPlaying].value = true;
+      controller.fields[#playbackRequested].value = true;
+      await tester.pump();
+
+      // Tap fullscreen Cinema button on the dial.
+      await tester.tap(find.byKey(const ValueKey('chamber-dial-fullscreen-living')));
+      await tester.pump();
+
+      // Pure Meditation Cinema is active: ZERO scientific/electronic widgets!
+      expect(find.byKey(const ValueKey('chamber-cinema-view')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('chamber-cinema-center-symbol')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('chamber-web-oscilloscope')), findsNothing);
+      expect(find.byType(ChamberFrequencyControl), findsNothing);
+      expect(find.byType(ChamberOctaveControl), findsNothing);
+      expect(find.text('LISSAJOUS'), findsNothing);
+      expect(controller.isPlaying.value, isTrue);
+
+      // Exit Cinema restores full studio cleanly without stopping audio.
+      await tester.tap(find.byKey(const ValueKey('chamber-cinema-exit')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('chamber-cinema-view')), findsNothing);
+      expect(find.byKey(const ValueKey('chamber-web-dial')), findsOneWidget);
+      expect(controller.isPlaying.value, isTrue);
 
       await tester.pumpWidget(const SizedBox.shrink());
     },

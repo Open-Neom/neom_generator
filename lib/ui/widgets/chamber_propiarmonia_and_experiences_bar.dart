@@ -6,6 +6,7 @@ import '../../engine/neom_breath_engine.dart';
 import '../neom_generator_controller.dart';
 import '../soundscape/neom_soundscape_catalog_page.dart';
 import '../soundscape/neom_soundscape_visual_registry.dart';
+import 'chamber_cinema_view.dart';
 
 /// Launches the Living Experience / 3D Sanctuary (`NeomSoundscapePlayerPage`)
 /// seeded with Cámara Neom's live frequency, binaural beat, spatial panning,
@@ -269,10 +270,10 @@ class ChamberExperiencesSpotlight extends StatelessWidget {
         onTap: () => _selectCenterMode(NeomAmbientVisualMode.flocking),
       ),
       (
-        icon: Icons.auto_awesome_rounded,
-        label: isEs ? 'Ampliar ⛶' : 'Expand ⛶',
+        icon: Icons.fullscreen_rounded,
+        label: 'Cinema ⛶',
         color: Colors.amberAccent,
-        onTap: () => launchChamberLivingExperience(controller),
+        onTap: () => setCinemaModeSafe(controller, true),
       ),
     ];
 

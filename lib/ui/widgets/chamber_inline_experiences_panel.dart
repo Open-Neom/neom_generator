@@ -9,7 +9,7 @@ import '../../engine/neom_soundscape_engine.dart';
 import '../neom_generator_controller.dart';
 import '../soundscape/neom_soundscape_visual_registry.dart';
 import 'chamber_center_portal.dart';
-import 'chamber_propiarmonia_and_experiences_bar.dart';
+import 'chamber_cinema_view.dart';
 
 /// Right-column Living Portal Studio for Cámara Neom Web.
 ///
@@ -97,15 +97,12 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
               ),
               Tooltip(
                 message: isEs
-                    ? 'Ampliar escena actual a pantalla completa'
-                    : 'Expand active scene to fullscreen',
+                    ? 'Modo Cinema inmersivo (sin controles científicos)'
+                    : 'Immersive Cinema mode (no technical chrome)',
                 child: InkWell(
                   key: const ValueKey('chamber-panel-expand-btn'),
                   borderRadius: BorderRadius.circular(12),
-                  onTap: () => launchChamberLivingExperience(
-                    controller,
-                    mode: readCenterVisualMode(controller),
-                  ),
+                  onTap: () => setCinemaModeSafe(controller, true),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 7,
@@ -122,14 +119,14 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(
-                          Icons.open_in_full_rounded,
-                          size: 11,
+                          Icons.fullscreen_rounded,
+                          size: 13,
                           color: Color(0xFF64FFDA),
                         ),
                         const SizedBox(width: 4),
-                        Text(
-                          isEs ? 'Ampliar' : 'Expand',
-                          style: const TextStyle(
+                        const Text(
+                          'Cinema',
+                          style: TextStyle(
                             color: Colors.white,
                             fontSize: 10,
                             fontWeight: FontWeight.w700,

@@ -22,6 +22,8 @@ NeomAmbientVisualMode? readCenterVisualMode(NeomGeneratorController c) {
   try {
     return c.centerVisualMode.value;
   } catch (_) {
+    // Keep enclosing Obx subscribed cleanly on lightweight test fakes.
+    c.isPlaying.value;
     return null;
   }
 }

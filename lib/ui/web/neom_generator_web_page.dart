@@ -28,6 +28,7 @@ import '../panels/neom_neuro_state_control_panel.dart';
 import '../panels/neom_spatial_control_panel.dart';
 import '../widgets/camara_neom_tutorial.dart';
 import '../widgets/chamber_center_portal.dart';
+import '../widgets/chamber_cinema_view.dart';
 import '../widgets/chamber_controls.dart';
 import '../widgets/chamber_inline_experiences_panel.dart';
 import '../widgets/chamber_post_session_invite_dialog.dart';
@@ -50,7 +51,11 @@ class NeomGeneratorWebPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return Obx(() {
+      if (readCinemaMode(controller)) {
+        return ChamberCinemaView(controller: controller);
+      }
+      return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: SintAppBar(
         title: GeneratorTranslationConstants.neomChamber.tr,
@@ -139,6 +144,41 @@ class NeomGeneratorWebPage extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
             child: OutlinedButton.icon(
+              key: const ValueKey('chamber-web-cinema-button'),
+              onPressed: () => setCinemaModeSafe(controller, true),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF64FFDA),
+                backgroundColor: const Color(0xFF64FFDA).withValues(alpha: 0.12),
+                side: BorderSide(
+                  color: const Color(0xFF64FFDA).withValues(alpha: 0.52),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                visualDensity: VisualDensity.compact,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                ),
+              ),
+              icon: const Icon(
+                Icons.fullscreen_rounded,
+                color: Color(0xFF64FFDA),
+                size: 16,
+              ),
+              label: const Text(
+                'Cinema',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+            child: OutlinedButton.icon(
               key: const ValueKey('chamber-web-timeline-cta'),
               onPressed: () {
                 unawaited(
@@ -213,42 +253,90 @@ class NeomGeneratorWebPage extends StatelessWidget {
             ? ChamberFocusView(controller: controller)
             : Container(
                 decoration: AppTheme.appBoxDecoration,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                  child: Obx(
-                    () => CircuitWaveOverlay(
-                      engine: controller.painterEngine,
-                      isActive:
-                          controller.isPlaying.value &&
-                          controller.showCircuitWave.value,
-                      respectReducedMotion: false,
-                      primaryColor: AppColor.bondiBlue,
-                      secondaryColor: Colors.purpleAccent,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // ═══ LEFT: Minimalist Sound/Practice Deck + Oscilloscope + Lissajous 2D ═══
-                          Flexible(
-                            flex: 1,
-                            child: Column(
-                              children: [
-                                Expanded(
-                                  child: CircuitNode(
-                                    child: _ChamberControlDeck(),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // Full-canvas living ambient projection behind the studio
+                    // so Cámara Neom feels like an atmospheric meditation cinema.
+                    ChamberCinemaBackdrop(
+                      controller: controller,
+                      opacity: 0.26,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                      child: Obx(
+                        () => CircuitWaveOverlay(
+                          engine: controller.painterEngine,
+                          isActive:
+                              controller.isPlaying.value &&
+                              controller.showCircuitWave.value,
+                          respectReducedMotion: false,
+                          primaryColor: AppColor.bondiBlue,
+                          secondaryColor: Colors.purpleAccent,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // ═══ LEFT: Minimalist Sound/Practice Deck + Oscilloscope + Lissajous 2D ═══
+                              Flexible(
+                                flex: 1,
+                                child: _TheaterCurtain(
+                                  dimmed: controller.isPlaying.value,
+                                  child: Column(
+                                    children: [
+                                      Expanded(
+                                        child: CircuitNode(
+                                          child: _ChamberControlDeck(),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      // Oscilloscope lives cleanly in the Left Column so the Center Portal can fill the hero stage
+                                      KeyedSubtree(
+                                        key: const ValueKey(
+                                          'chamber-web-oscilloscope',
+                                        ),
+                                        child: _buildOscilloscopeCard(
+                                          context,
+                                          height: 94,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      // Lissajous 2D — pinned at bottom, matching Right 3D height
+                                      Obx(
+                                        () => PerimeterWaveWidget(
+                                          isActive:
+                                              controller.isPlaying.value &&
+                                              controller.showPerimeterWave.value,
+                                          respectReducedMotion: false,
+                                          engine: controller.painterEngine,
+                                          primaryColor: AppColor.bondiBlue,
+                                          secondaryColor: Colors.purpleAccent,
+                                          amplitude: 4,
+                                          strokeWidth: 1.0,
+                                          child: _buildPanel(
+                                            'LISSAJOUS',
+                                            SizedBox(
+                                              height: 96,
+                                              child: _buildLissajous(context),
+                                            ),
+                                            compact: true,
+                                            helpTooltip:
+                                                GeneratorTranslationConstants
+                                                    .helpLissajous
+                                                    .tr,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                const SizedBox(height: 8),
-                                // Oscilloscope lives cleanly in the Left Column so the Center Portal can fill the hero stage
-                                KeyedSubtree(
-                                  key: const ValueKey('chamber-web-oscilloscope'),
-                                  child: _buildOscilloscopeCard(
-                                    context,
-                                    height: 94,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                // Lissajous 2D — pinned at bottom, matching Right 3D height
-                                Obx(
+                              ),
+
+                              const SizedBox(width: 10),
+
+                              // ═══ CENTER: Giant Portal Dial + Session (Zero Slide-Down) ═══
+                              Flexible(
+                                flex: 2,
+                                child: Obx(
                                   () => PerimeterWaveWidget(
                                     isActive:
                                         controller.isPlaying.value &&
@@ -257,103 +345,79 @@ class NeomGeneratorWebPage extends StatelessWidget {
                                     engine: controller.painterEngine,
                                     primaryColor: AppColor.bondiBlue,
                                     secondaryColor: Colors.purpleAccent,
-                                    amplitude: 4,
-                                    strokeWidth: 1.0,
-                                    child: _buildPanel(
-                                      'LISSAJOUS',
-                                      SizedBox(
-                                        height: 96,
-                                        child: _buildLissajous(context),
-                                      ),
-                                      compact: true,
-                                      helpTooltip: GeneratorTranslationConstants
-                                          .helpLissajous
-                                          .tr,
-                                    ),
+                                    amplitude: 7,
+                                    strokeWidth: 1.4,
+                                    child: _buildPrimaryDashboard(context),
                                   ),
                                 ),
-                              ],
-                            ),
-                          ),
-
-                          const SizedBox(width: 10),
-
-                          // ═══ CENTER: Dial + Oscilloscope + Session (Zero Slide-Down) ═══
-                          Flexible(
-                            flex: 2,
-                            child: Obx(
-                              () => PerimeterWaveWidget(
-                                isActive:
-                                    controller.isPlaying.value &&
-                                    controller.showPerimeterWave.value,
-                                respectReducedMotion: false,
-                                engine: controller.painterEngine,
-                                primaryColor: AppColor.bondiBlue,
-                                secondaryColor: Colors.purpleAccent,
-                                amplitude: 7,
-                                strokeWidth: 1.4,
-                                child: _buildPrimaryDashboard(context),
                               ),
-                            ),
-                          ),
 
-                          const SizedBox(width: 10),
+                              const SizedBox(width: 10),
 
-                          // ═══ RIGHT: Inline Living Experiences + Patrón Armónico 3D ═══
-                          Flexible(
-                            flex: 1,
-                            child: Column(
-                              children: [
-                                Expanded(
-                                  child: CircuitNode(
-                                    child: ChamberInlineExperiencesPanel(
-                                      controller: controller,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                // Lissajous 3D — pinned at bottom, symmetric with Left Lissajous 2D
-                                Obx(
-                                  () => PerimeterWaveWidget(
-                                    isActive:
-                                        controller.isPlaying.value &&
-                                        controller.showPerimeterWave.value,
-                                    respectReducedMotion: false,
-                                    engine: controller.painterEngine,
-                                    primaryColor: Colors.purpleAccent,
-                                    secondaryColor: AppColor.bondiBlue,
-                                    amplitude: 4,
-                                    strokeWidth: 1.0,
-                                    child: _buildPanel(
-                                      GeneratorTranslationConstants
-                                          .lissajous
-                                          .tr,
-                                      SizedBox(
-                                        height: 96,
-                                        child: Lissajous3DWidget(
-                                          engine: controller.painterEngine,
-                                          baseColor: AppColor.getAccentColor(),
-                                          respectReducedMotion: false,
+                              // ═══ RIGHT: Inline Living Experiences + Patrón Armónico 3D ═══
+                              Flexible(
+                                flex: 1,
+                                child: _TheaterCurtain(
+                                  dimmed: controller.isPlaying.value,
+                                  child: Column(
+                                    children: [
+                                      Expanded(
+                                        child: CircuitNode(
+                                          child: ChamberInlineExperiencesPanel(
+                                            controller: controller,
+                                          ),
                                         ),
                                       ),
-                                      compact: true,
-                                      helpTooltip: GeneratorTranslationConstants
-                                          .helpLissajous
-                                          .tr,
-                                    ),
+                                      const SizedBox(height: 8),
+                                      // Lissajous 3D — pinned at bottom, symmetric with Left Lissajous 2D
+                                      Obx(
+                                        () => PerimeterWaveWidget(
+                                          isActive:
+                                              controller.isPlaying.value &&
+                                              controller.showPerimeterWave.value,
+                                          respectReducedMotion: false,
+                                          engine: controller.painterEngine,
+                                          primaryColor: Colors.purpleAccent,
+                                          secondaryColor: AppColor.bondiBlue,
+                                          amplitude: 4,
+                                          strokeWidth: 1.0,
+                                          child: _buildPanel(
+                                            GeneratorTranslationConstants
+                                                .lissajous
+                                                .tr,
+                                            SizedBox(
+                                              height: 96,
+                                              child: Lissajous3DWidget(
+                                                engine:
+                                                    controller.painterEngine,
+                                                baseColor:
+                                                    AppColor.getAccentColor(),
+                                                respectReducedMotion: false,
+                                              ),
+                                            ),
+                                            compact: true,
+                                            helpTooltip:
+                                                GeneratorTranslationConstants
+                                                    .helpLissajous
+                                                    .tr,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
-                  ), // Row + CircuitWaveOverlay + Obx
+                  ],
                 ),
               ),
       ),
     );
+    });
   }
 
   Widget _buildPrimaryDashboard(BuildContext context) {
@@ -1025,6 +1089,37 @@ class NeomGeneratorWebPage extends StatelessWidget {
             color: AppColor.bondiBlue,
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Softly dims side studio columns when audio playback starts (like house lights
+/// dimming in a meditation cinema) and smoothly brightens them back on hover.
+class _TheaterCurtain extends StatefulWidget {
+  final bool dimmed;
+  final Widget child;
+
+  const _TheaterCurtain({required this.dimmed, required this.child});
+
+  @override
+  State<_TheaterCurtain> createState() => _TheaterCurtainState();
+}
+
+class _TheaterCurtainState extends State<_TheaterCurtain> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final targetOpacity = (!widget.dimmed || _hovered) ? 1.0 : 0.64;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOut,
+        opacity: targetOpacity,
+        child: widget.child,
       ),
     );
   }

@@ -29,6 +29,7 @@ import 'panels/neom_spatial_control_panel.dart';
 import 'web/neom_generator_web_page.dart';
 import 'widgets/camara_neom_tutorial.dart';
 import 'widgets/chamber_center_portal.dart';
+import 'widgets/chamber_cinema_view.dart';
 import 'widgets/chamber_controls.dart';
 import 'widgets/chamber_post_session_invite_dialog.dart';
 import 'widgets/chamber_practice_tools.dart';
@@ -80,9 +81,13 @@ class NeomGeneratorPage extends StatelessWidget {
     top: false,
     child: Container(
       decoration: AppTheme.appBoxDecoration,
-      child: SingleChildScrollView(
-        key: const ValueKey('chamber-mobile-scroll'),
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ChamberCinemaBackdrop(controller: controller, opacity: 0.22),
+          SingleChildScrollView(
+            key: const ValueKey('chamber-mobile-scroll'),
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
@@ -186,6 +191,8 @@ class NeomGeneratorPage extends StatelessWidget {
             ),
           ),
         ),
+      ),
+        ],
       ),
     ),
   );
@@ -590,12 +597,19 @@ class NeomGeneratorPage extends StatelessWidget {
             canPop: false,
             onPopInvokedWithResult: (didPop, result) async {
               if (!didPop) {
+                if (readCinemaMode(controller)) {
+                  setCinemaModeSafe(controller, false);
+                  return;
+                }
                 _navigateHome(controller);
               }
             },
             child: kIsWeb && MediaQuery.of(context).size.width > 900
                 ? NeomGeneratorWebPage(controller: controller)
-                : Scaffold(
+                : Obx(
+                    () => readCinemaMode(controller)
+                        ? ChamberCinemaView(controller: controller)
+                        : Scaffold(
                     appBar: showAppBar
                         ? SintAppBar(
                             title: GeneratorTranslationConstants.neomChamber.tr,
@@ -702,6 +716,7 @@ class NeomGeneratorPage extends StatelessWidget {
                     //     )
                     // ],
                     // )
+                  ),
                   ),
           ),
         ),
