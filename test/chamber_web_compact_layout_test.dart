@@ -3,13 +3,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:neom_core/domain/model/neom/neom_chamber_preset.dart';
 import 'package:neom_core/domain/model/neom/neom_neuro_state.dart';
 import 'package:neom_generator/data/implementations/incienso_tracker.dart';
+import 'package:neom_generator/data/neom_soundscape_catalog.dart';
 import 'package:neom_generator/data/translations/generator_es_translations.dart';
 import 'package:neom_generator/domain/models/incienso.dart';
+import 'package:neom_generator/domain/models/neom_soundscape_preset.dart';
 import 'package:neom_generator/engine/neom_breath_engine.dart';
 import 'package:neom_generator/engine/neom_frequency_painter_engine.dart';
 import 'package:neom_generator/engine/neom_modulator_engine.dart';
 import 'package:neom_generator/ui/neom_generator_controller.dart';
 import 'package:neom_generator/ui/painters/perimeter_wave_painter.dart';
+import 'package:neom_generator/ui/soundscape/neom_soundscape_visual_registry.dart';
 import 'package:neom_generator/ui/web/neom_generator_web_page.dart';
 import 'package:neom_generator/ui/widgets/chamber_controls.dart';
 import 'package:neom_generator/utils/enums/neom_numeric_target.dart';
@@ -70,7 +73,53 @@ class _WebController extends SintController implements NeomGeneratorController {
     #canReflectSession: false.obs,
     #sessionRemaining: null,
     #activeIncienso: null,
+    #centerVisualMode: Rxn<NeomAmbientVisualMode>(),
+    #centerPortalPresetId: NeomSoundscapeCatalog.thirdEyeOm.id.obs,
+    #useCustomCenterSymbol: false.obs,
+    #preferredLivingVisualMode: NeomAmbientVisualMode.spatial3d.obs,
+    #ambientOmmingEnabled: false.obs,
+    #ambientAirEnabled: false.obs,
+    #ambientInstrumentEnabled: false.obs,
   };
+
+  @override
+  void setCenterVisualMode(NeomAmbientVisualMode? mode) {
+    (fields[#centerVisualMode] as Rxn<NeomAmbientVisualMode>).value = mode;
+    if (mode == null) {
+      (fields[#useCustomCenterSymbol] as RxBool).value = false;
+    }
+  }
+
+  @override
+  void cycleCenterVisualMode(int delta) {
+    const order = <NeomAmbientVisualMode?>[
+      null,
+      NeomAmbientVisualMode.spatial3d,
+      NeomAmbientVisualMode.mandala,
+      NeomAmbientVisualMode.cymatics,
+    ];
+    final current =
+        (fields[#centerVisualMode] as Rxn<NeomAmbientVisualMode>).value;
+    final idx = (order.indexOf(current) + delta) % order.length;
+    setCenterVisualMode(order[idx < 0 ? idx + order.length : idx]);
+  }
+
+  @override
+  void selectCenterSymbolPreset(
+    NeomSoundscapePreset preset, {
+    bool promoteToAnimatedIfCybernetic = true,
+  }) {
+    (fields[#centerPortalPresetId] as RxString).value = preset.id;
+    (fields[#useCustomCenterSymbol] as RxBool).value = true;
+    if (promoteToAnimatedIfCybernetic &&
+        (fields[#centerVisualMode] as Rxn<NeomAmbientVisualMode>).value ==
+            null) {
+      setCenterVisualMode(NeomAmbientVisualMode.mandala);
+    }
+  }
+
+  @override
+  void resetToCyberneticOm() => setCenterVisualMode(null);
 
   @override
   Future<List<Incienso>> recordedSessions() async => [];
@@ -351,6 +400,60 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull);
       expect(find.text('INCIENSOS'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'Center Portal switches live between Cybernetic OM, visual animations, and custom Chakra symbols right inside Cámara Neom',
+    (tester) async {
+      final controller = await mount(tester, const Size(1440, 900));
+
+      // Starts in Cybernetic OM template (symbolGlyph == null -> classic OM icon).
+      expect(find.text('ॐ Cibernético'), findsWidgets);
+      expect(
+        tester
+            .widget<ChamberPlaybackButton>(find.byType(ChamberPlaybackButton))
+            .symbolGlyph,
+        isNull,
+      );
+
+      // Cycle center visual with right chevron on the dial -> Espacio 3D.
+      await tester.tap(find.byKey(const ValueKey('chamber-dial-next-visual')));
+      await tester.pump();
+      expect(
+        (controller.fields[#centerVisualMode] as Rxn<NeomAmbientVisualMode>)
+            .value,
+        NeomAmbientVisualMode.spatial3d,
+      );
+
+      // Pick a custom Chakra symbol (Root Chakra LAM) from the right panel ->
+      // replaces center OM with glowing 'लं' and chakra color palette!
+      await tester.tap(
+        find.byKey(
+          ValueKey('portal-symbol-${NeomSoundscapeCatalog.rootChakraLam.id}'),
+        ),
+      );
+      await tester.pump();
+      final centerBtn = tester.widget<ChamberPlaybackButton>(
+        find.byType(ChamberPlaybackButton),
+      );
+      expect(
+        centerBtn.symbolGlyph,
+        NeomSoundscapeCatalog.rootChakraLam.centerGlyph,
+      );
+      expect(centerBtn.accentColor, isNotNull);
+
+      // Tap Cybernetic scene pill -> restores iconic OM template.
+      await tester.tap(find.byKey(const ValueKey('portal-scene-cybernetic')));
+      await tester.pump();
+      expect(
+        tester
+            .widget<ChamberPlaybackButton>(find.byType(ChamberPlaybackButton))
+            .symbolGlyph,
+        isNull,
+      );
 
       await tester.pumpWidget(const SizedBox.shrink());
     },

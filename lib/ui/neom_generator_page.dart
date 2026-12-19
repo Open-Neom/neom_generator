@@ -12,12 +12,10 @@ import 'package:neom_commons/utils/constants/app_page_id_constants.dart';
 import 'package:neom_commons/utils/constants/translations/app_translation_constants.dart';
 import 'package:neom_core/utils/constants/app_route_constants.dart';
 import 'package:sint/sint.dart';
-import 'package:sleek_circular_slider/sleek_circular_slider.dart';
 
 import '../engine/neom_frequency_painter_engine.dart';
 import '../utils/constants/generator_translation_constants.dart';
 import '../utils/constants/neom_generator_constants.dart';
-import '../utils/constants/neom_slider_constants.dart';
 import '../utils/enums/neom_numeric_target.dart';
 import '../utils/musical_note_helper.dart';
 import 'neom_generator_controller.dart';
@@ -30,6 +28,7 @@ import 'panels/neom_neuro_state_control_panel.dart';
 import 'panels/neom_spatial_control_panel.dart';
 import 'web/neom_generator_web_page.dart';
 import 'widgets/camara_neom_tutorial.dart';
+import 'widgets/chamber_center_portal.dart';
 import 'widgets/chamber_controls.dart';
 import 'widgets/chamber_practice_tools.dart';
 import 'widgets/chamber_propiarmonia_and_experiences_bar.dart';
@@ -97,26 +96,21 @@ class NeomGeneratorPage extends StatelessWidget {
                   ),
                 ),
                 LayoutBuilder(
-                  builder: (context, constraints) => SizedBox(
-                    width: double.infinity,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        _dial(
-                          context,
-                          controller,
-                          (constraints.maxWidth * 0.90).clamp(250.0, 380.0),
-                        ),
-                        Positioned(
-                          top: 2,
-                          right: 2,
-                          child: ChamberDialFullscreenButton(
-                            controller: controller,
-                            compact: constraints.maxWidth < 380,
-                          ),
-                        ),
-                      ],
-                    ),
+                  builder: (context, constraints) => ChamberCenterPortalDial(
+                    controller: controller,
+                    size: (constraints.maxWidth * 0.90).clamp(250.0, 380.0),
+                    dialKey: const ValueKey('chamber-mobile-dial'),
+                    compactFullscreenButton: constraints.maxWidth < 380,
+                    pulseCenter: false,
+                    onPlayToggle: () async {
+                      final wasPlaying = controller.isPlaying.value;
+                      await controller.playStopPreview();
+                      if (wasPlaying &&
+                          !controller.playbackRequested.value &&
+                          context.mounted) {
+                        await _askForReview(context, controller);
+                      }
+                    },
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -232,129 +226,6 @@ class NeomGeneratorPage extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  });
-
-  Widget _dial(
-    BuildContext context,
-    NeomGeneratorController controller,
-    double diameter,
-  ) => Obx(() {
-    // Capture configuration before the nested slider builders run later.
-    final posX = controller.posX.value;
-    final posY = controller.posY.value;
-    final posZ = controller.posZ.value;
-    CircularSliderAppearance appearance(
-      double fraction,
-      double start,
-      double range,
-      CustomSliderWidths widths,
-      CustomSliderColors colors,
-    ) => CircularSliderAppearance(
-      size: diameter * fraction,
-      startAngle: start,
-      angleRange: range,
-      customWidths: widths,
-      customColors: colors,
-      animationEnabled: false,
-    );
-    return SizedBox(
-      key: const ValueKey('chamber-mobile-dial'),
-      width: diameter,
-      height: diameter,
-      child: SleekCircularSlider(
-        appearance: appearance(
-          1,
-          180,
-          360,
-          NeomSliderConstants.customWidth01,
-          NeomSliderConstants.customColors01,
-        ),
-        min: NeomGeneratorConstants.frequencyMin,
-        max: controller.isAdmin
-            ? NeomGeneratorConstants.frequencyMax
-            : NeomGeneratorConstants.frequencyLimit,
-        initialValue: controller.currentFreq.value,
-        onChange: controller.setFrequency,
-        innerWidget: (_) => Center(
-          child: SleekCircularSlider(
-            appearance: appearance(
-              .82,
-              360,
-              180,
-              NeomSliderConstants.customWidth02,
-              NeomSliderConstants.customColors02,
-            ),
-            min: NeomGeneratorConstants.positionMin,
-            max: NeomGeneratorConstants.positionMax,
-            initialValue: -posX,
-            onChange: (value) => controller.setParameterPosition(
-              x: -value,
-              y: controller.posY.value,
-              z: controller.posZ.value,
-            ),
-            innerWidget: (_) => Center(
-              child: SleekCircularSlider(
-                appearance: appearance(
-                  .59,
-                  90,
-                  270,
-                  NeomSliderConstants.customWidth03,
-                  NeomSliderConstants.customColors03,
-                ),
-                min: NeomGeneratorConstants.positionMin,
-                max: NeomGeneratorConstants.positionMax,
-                initialValue: posY,
-                onChange: (value) => controller.setParameterPosition(
-                  x: controller.posX.value,
-                  y: value,
-                  z: controller.posZ.value,
-                ),
-                innerWidget: (_) => Center(
-                  child: SleekCircularSlider(
-                    appearance: appearance(
-                      .40,
-                      270,
-                      270,
-                      NeomSliderConstants.customWidth04,
-                      NeomSliderConstants.customColors04,
-                    ),
-                    min: NeomGeneratorConstants.positionMin,
-                    max: NeomGeneratorConstants.positionMax,
-                    initialValue: posZ,
-                    onChange: (value) => controller.setParameterPosition(
-                      x: controller.posX.value,
-                      y: controller.posY.value,
-                      z: value,
-                    ),
-                    innerWidget: (_) => Center(
-                      // The slider builds its center lazily; observe playback
-                      // here so Stop remains reactive without a frequency edit.
-                      child: Obx(
-                        () => ChamberPlaybackButton(
-                          requested: controller.playbackRequested.value,
-                          transitioning:
-                              controller.isPlaybackTransitioning.value,
-                          iconSize: (diameter * 0.17).clamp(44.0, 66.0),
-                          onPressed: () async {
-                            final wasPlaying = controller.isPlaying.value;
-                            await controller.playStopPreview();
-                            if (wasPlaying &&
-                                !controller.playbackRequested.value &&
-                                context.mounted) {
-                              await _askForReview(context, controller);
-                            }
-                          },
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   });

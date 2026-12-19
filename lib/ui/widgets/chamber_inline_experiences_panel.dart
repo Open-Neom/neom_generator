@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:neom_commons/ui/theme/app_color.dart';
 import 'package:neom_core/utils/constants/app_route_constants.dart';
@@ -7,20 +5,21 @@ import 'package:sint/sint.dart';
 
 import '../../data/neom_soundscape_catalog.dart';
 import '../../domain/models/neom_soundscape_preset.dart';
-import '../../utils/enums/neom_spatial_mode.dart';
+import '../../engine/neom_soundscape_engine.dart';
 import '../neom_generator_controller.dart';
-import '../soundscape/neom_mandala_vortex_painter.dart';
 import '../soundscape/neom_soundscape_visual_registry.dart';
+import 'chamber_center_portal.dart';
 import 'chamber_propiarmonia_and_experiences_bar.dart';
-import 'visual_animation.dart';
 
-/// Right-column inline Living Experiences studio for Cámara Neom Web.
+/// Right-column Living Portal Studio for Cámara Neom Web.
 ///
-/// Renders a live, frequency-reactive visual stage right beside the chamber
-/// dial (Espacio 3D, Mandala, Fractales, Cimática) plus direct 1-click
-/// launchers to every visual experience without leaving or navigating through
-/// an extra hub screen.
-class ChamberInlineExperiencesPanel extends StatefulWidget {
+/// Controls the centerpiece circular dial directly in place (zero second screen
+/// required): lets the user swap the center visual animation (`Cibernético ॐ`,
+/// `Espacio 3D`, `Mandala`, `Fractales`, `Cimática`, `NeuroFlocking`,
+/// `NeuroMandala`), choose a sacred symbol & color aura to replace OM, and
+/// gradually layer optional soundscape channels (`Omming`, `Ambiente`,
+/// `Instrumento`) right on top of the pure frequency.
+class ChamberInlineExperiencesPanel extends StatelessWidget {
   final NeomGeneratorController controller;
 
   const ChamberInlineExperiencesPanel({
@@ -28,141 +27,40 @@ class ChamberInlineExperiencesPanel extends StatefulWidget {
     required this.controller,
   });
 
-  @override
-  State<ChamberInlineExperiencesPanel> createState() =>
-      _ChamberInlineExperiencesPanelState();
-}
-
-class _ChamberInlineExperiencesPanelState
-    extends State<ChamberInlineExperiencesPanel> {
-  late NeomAmbientVisualMode _previewMode;
-  double _elapsedAccum = 0.0;
-  double _lastClockVal = 0.0;
-
-  @override
-  void initState() {
-    super.initState();
-    _previewMode = NeomSoundscapeVisualRegistry.supports(
-      NeomAmbientVisualMode.spatial3d,
-    )
-        ? NeomAmbientVisualMode.spatial3d
-        : NeomAmbientVisualMode.mandala;
-  }
-
-  NeomSoundscapePreset _closestPreset(double hz) {
-    final presets = NeomSoundscapeCatalog.all;
-    NeomSoundscapePreset best = presets.first;
-    double minDiff = (best.carrierHz - hz).abs();
-    for (final p in presets) {
-      final diff = (p.carrierHz - hz).abs();
-      if (diff < minDiff) {
-        minDiff = diff;
-        best = p;
-      }
-    }
-    return best;
-  }
-
-  NeomSpatialMode _safeSpatialMode() {
+  bool _readBool(bool Function() reader) {
     try {
-      return widget.controller.spatialMode.value;
+      return reader();
     } catch (_) {
-      return NeomSpatialMode.orbit;
+      return false;
     }
   }
 
-  double _safeSpatialIntensity() {
+  double _readDouble(double Function() reader, double fallback) {
     try {
-      return widget.controller.spatialIntensity.value;
+      return reader();
     } catch (_) {
-      return 0.45;
+      return fallback;
     }
+  }
+
+  T _readEnum<T>(T Function() reader, T fallback) {
+    try {
+      return reader();
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  void _safeCall(VoidCallback fn) {
+    try {
+      fn();
+    } catch (_) {}
   }
 
   @override
   Widget build(BuildContext context) {
     final locale = Sint.locale?.languageCode ?? 'es';
     final isEs = locale == 'es';
-    final controller = widget.controller;
-
-    final previewModes = [
-      NeomAmbientVisualMode.spatial3d,
-      NeomAmbientVisualMode.mandala,
-      NeomAmbientVisualMode.fractal,
-      NeomAmbientVisualMode.cymatics,
-    ];
-
-    final tiles = [
-      (
-        icon: Icons.view_in_ar_rounded,
-        label: isEs ? 'Espacio 3D' : '3D Space',
-        color: const Color(0xFF64FFDA),
-        onTap: () => launchChamberLivingExperience(
-          controller,
-          mode: NeomAmbientVisualMode.spatial3d,
-        ),
-      ),
-      (
-        icon: Icons.spa_rounded,
-        label: isEs ? 'Mandalas' : 'Mandalas',
-        color: const Color(0xFFFFB74D),
-        onTap: () => launchChamberLivingExperience(
-          controller,
-          mode: NeomAmbientVisualMode.mandala,
-        ),
-      ),
-      (
-        icon: Icons.blur_on_rounded,
-        label: isEs ? 'Fractales' : 'Fractals',
-        color: const Color(0xFFBA68C8),
-        onTap: () => Sint.toNamed(
-          AppRouteConstants.fractalFullscreen,
-          arguments: controller.painterEngine,
-        ),
-      ),
-      (
-        icon: Icons.grain_rounded,
-        label: isEs ? 'Cimática' : 'Cymatics',
-        color: const Color(0xFF4FC3F7),
-        onTap: () => Sint.toNamed(
-          AppRouteConstants.neomaticsFullscreen,
-          arguments: controller.painterEngine,
-        ),
-      ),
-      (
-        icon: Icons.scatter_plot_rounded,
-        label: 'NeuroFlocking',
-        color: const Color(0xFF4DD0E1),
-        onTap: () => Sint.toNamed(
-          AppRouteConstants.flockingFullscreen,
-          arguments: controller.painterEngine,
-        ),
-      ),
-      (
-        icon: Icons.flare_rounded,
-        label: 'NeuroMandala',
-        color: const Color(0xFFF06292),
-        onTap: () => Sint.toNamed(
-          AppRouteConstants.neuromandalaFullscreen,
-          arguments: controller.painterEngine,
-        ),
-      ),
-      (
-        icon: Icons.air_rounded,
-        label: isEs ? 'Respiración' : 'Breathing',
-        color: const Color(0xFF80CBC4),
-        onTap: () => Sint.toNamed(
-          AppRouteConstants.breathingFullscreen,
-          arguments: controller.painterEngine,
-        ),
-      ),
-      (
-        icon: Icons.auto_awesome_rounded,
-        label: isEs ? 'Todas →' : 'All →',
-        color: Colors.amberAccent,
-        onTap: () => Sint.toNamed(AppRouteConstants.chamberExperiences),
-      ),
-    ];
 
     return Container(
       key: const ValueKey('chamber-web-inline-experiences'),
@@ -175,6 +73,7 @@ class _ChamberInlineExperiencesPanelState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // ── Header + Fullscreen Expand Button ──
           Row(
             children: [
               const Icon(
@@ -185,26 +84,27 @@ class _ChamberInlineExperiencesPanelState
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  isEs ? 'EXPERIENCIAS VIVAS' : 'LIVING EXPERIENCES',
+                  isEs ? 'PORTAL & EXPERIENCIAS' : 'PORTAL & EXPERIENCES',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white70,
                     fontSize: 10.5,
-                    letterSpacing: 1.2,
+                    letterSpacing: 1.15,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
               Tooltip(
                 message: isEs
-                    ? 'Abrir vista inmersiva en pantalla completa'
-                    : 'Open fullscreen immersive experience',
+                    ? 'Ampliar escena actual a pantalla completa'
+                    : 'Expand active scene to fullscreen',
                 child: InkWell(
+                  key: const ValueKey('chamber-panel-expand-btn'),
                   borderRadius: BorderRadius.circular(12),
                   onTap: () => launchChamberLivingExperience(
                     controller,
-                    mode: _previewMode,
+                    mode: readCenterVisualMode(controller),
                   ),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -244,264 +144,501 @@ class _ChamberInlineExperiencesPanelState
           ),
           const SizedBox(height: 8),
 
-          // ── Live Reactive Preview Stage ──
           Expanded(
-            flex: 5,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 110),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF070914),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.08),
-                  ),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Stack(
+            child: SingleChildScrollView(
+              child: Obx(() {
+                final activeMode = readCenterVisualMode(controller);
+                final customSymbol = readUseCustomCenterSymbol(controller);
+                final activePreset = readCenterPortalPreset(controller);
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Positioned.fill(
-                      child: GestureDetector(
-                        onTap: () => launchChamberLivingExperience(
-                          controller,
-                          mode: _previewMode,
-                        ),
-                        child: VisualAnimation(
-                          active: true,
-                          respectReducedMotion: false,
-                          duration: const Duration(seconds: 12),
-                          builder: (context, clock, _) => AnimatedBuilder(
-                            animation: clock,
-                            builder: (context, _) {
-                              final delta = clock.value >= _lastClockVal
-                                  ? (clock.value - _lastClockVal)
-                                  : (1.0 - _lastClockVal + clock.value);
-                              _lastClockVal = clock.value;
-                              _elapsedAccum += delta * 12.0;
-
-                              return Obx(() {
-                                final hz = controller.currentFreq.value;
-                                final beat = controller.currentBeat.value;
-                                final playing = controller.isPlaying.value;
-                                final preset = _closestPreset(hz);
-                                final t = _elapsedAccum;
-                                final beatPhase =
-                                    t * max(0.5, beat) * 2 * pi;
-
-                                final visualState = NeomAmbientVisualState(
-                                  mode: _previewMode,
-                                  preset: preset,
-                                  carrierHz: hz,
-                                  binauralBeatHz: beat,
-                                  timeSeconds: t,
-                                  isPlaying: playing,
-                                  ommingLevel: playing ? 0.42 : 0.18,
-                                  beatPhase: beatPhase,
-                                  breathValue: 0.5 + 0.5 * sin(t * 0.7),
-                                  spatialMode: _safeSpatialMode(),
-                                  spatialIntensity: _safeSpatialIntensity(),
-                                  orbitPhase: t * 0.55,
-                                );
-
-                                final injected =
-                                    NeomSoundscapeVisualRegistry.supports(
-                                      _previewMode,
-                                    )
-                                        ? NeomSoundscapeVisualRegistry
-                                            .ambientBuilder
-                                            ?.call(context, visualState)
-                                        : null;
-
-                                if (injected != null) {
-                                  return RepaintBoundary(child: injected);
-                                }
-
-                                return RepaintBoundary(
-                                  child: CustomPaint(
-                                    painter: NeomMandalaVortexPainter(
-                                      timeSeconds: t,
-                                      primaryColor: visualState.primaryColor,
-                                      secondaryColor:
-                                          visualState.secondaryColor,
-                                      glowColor: visualState.glowColor,
-                                      petalCount: preset.petalCount,
-                                      style: preset.visualStyle,
-                                      centerGlyph: preset.centerGlyph,
-                                      ommingLevel: playing ? 0.5 : 0.2,
-                                      beatPhase: beatPhase,
-                                      simplified: true,
-                                    ),
-                                    size: Size.infinite,
-                                  ),
-                                );
-                              });
-                            },
-                          ),
-                        ),
-                      ),
+                    // ── 1. Center Dial Visual Scene Selector (changes centerpiece live!) ──
+                    _sectionLabel(
+                      isEs ? 'ANIMACIÓN CENTRAL' : 'CENTER ANIMATION',
                     ),
-
-                    // Top-left live sync badge
-                    Positioned(
-                      top: 6,
-                      left: 6,
-                      child: Obx(
-                        () => Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.58),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.14),
-                            ),
-                          ),
-                          child: Text(
-                            '${controller.currentFreq.value.toStringAsFixed(0)} Hz · ${controller.currentBeat.value.toStringAsFixed(1)} Hz',
-                            style: const TextStyle(
-                              fontFamily: 'Courier',
-                              fontSize: 9.5,
-                              color: Colors.white70,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
+                    const SizedBox(height: 5),
+                    _buildSceneGrid(
+                      context: context,
+                      isEs: isEs,
+                      activeMode: activeMode,
                     ),
+                    const SizedBox(height: 10),
 
-                    // Bottom mode switcher pills
-                    Positioned(
-                      left: 6,
-                      right: 6,
-                      bottom: 6,
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            for (final mode in previewModes)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 4),
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(12),
-                                  onTap: () =>
-                                      setState(() => _previewMode = mode),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 7,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: _previewMode == mode
-                                          ? AppColor.bondiBlue.withValues(
-                                              alpha: 0.85,
-                                            )
-                                          : Colors.black.withValues(
-                                              alpha: 0.55,
-                                            ),
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: _previewMode == mode
-                                            ? Colors.white54
-                                            : Colors.white24,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      mode.label(locale),
-                                      style: TextStyle(
-                                        fontSize: 9.5,
-                                        fontWeight: _previewMode == mode
-                                            ? FontWeight.w700
-                                            : FontWeight.w500,
-                                        color: _previewMode == mode
-                                            ? Colors.white
-                                            : Colors.white70,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
+                    // ── 2. Center Symbol & Color Palette Selector ──
+                    _sectionLabel(
+                      isEs ? 'SÍMBOLO & COLORES' : 'SYMBOL & COLORS',
+                    ),
+                    const SizedBox(height: 5),
+                    _buildSymbolWrap(
+                      isEs: isEs,
+                      locale: locale,
+                      customSymbol: customSymbol,
+                      activePreset: activePreset,
+                    ),
+                    const SizedBox(height: 10),
+
+                    // ── 3. Gradual Sound Layers (start OFF; add one by one!) ──
+                    _sectionLabel(
+                      isEs ? 'CAPAS DE SONIDO' : 'SOUND LAYERS',
+                    ),
+                    const SizedBox(height: 5),
+                    _buildGradualSoundLayers(
+                      context: context,
+                      locale: locale,
+                      isEs: isEs,
                     ),
                   ],
-                ),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 8),
-
-          // ── Direct 1-Click Experience Launcher Grid ──
-          Expanded(
-            flex: 5,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final singleCol =
-                    constraints.maxWidth < 210 ||
-                    MediaQuery.textScalerOf(context).scale(12) > 18;
-                final cols = singleCol ? 1 : 2;
-                final tileWidth =
-                    ((constraints.maxWidth - (cols - 1) * 6) / cols)
-                        .clamp(90.0, 400.0);
-                return SingleChildScrollView(
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final item in tiles)
-                        SizedBox(
-                          width: tileWidth,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(10),
-                            onTap: item.onTap,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: item.color.withValues(alpha: 0.10),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: item.color.withValues(alpha: 0.34),
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    item.icon,
-                                    size: 14,
-                                    color: item.color,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      item.label,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
                 );
-              },
+              }),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _sectionLabel(String text) => Text(
+    text,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: const TextStyle(
+      color: Colors.white38,
+      fontSize: 9.5,
+      letterSpacing: 1.1,
+      fontWeight: FontWeight.w700,
+    ),
+  );
+
+  Widget _buildSceneGrid({
+    required BuildContext context,
+    required bool isEs,
+    required NeomAmbientVisualMode? activeMode,
+  }) {
+    final scenes = <({
+      Key key,
+      IconData icon,
+      String label,
+      Color color,
+      bool selected,
+      VoidCallback onTap,
+    })>[
+      (
+        key: const ValueKey('portal-scene-cybernetic'),
+        icon: Icons.hub_rounded,
+        label: isEs ? 'ॐ Cibernético' : 'ॐ Cybernetic',
+        color: AppColor.bondiBlue,
+        selected: activeMode == null,
+        onTap: () => _safeCall(controller.resetToCyberneticOm),
+      ),
+      (
+        key: const ValueKey('portal-scene-spatial3d'),
+        icon: Icons.view_in_ar_rounded,
+        label: isEs ? 'Espacio 3D' : '3D Space',
+        color: const Color(0xFF64FFDA),
+        selected: activeMode == NeomAmbientVisualMode.spatial3d,
+        onTap: () => _safeCall(
+          () => controller.setCenterVisualMode(NeomAmbientVisualMode.spatial3d),
+        ),
+      ),
+      (
+        key: const ValueKey('portal-scene-mandala'),
+        icon: Icons.spa_rounded,
+        label: 'Mandala',
+        color: const Color(0xFFFFB74D),
+        selected: activeMode == NeomAmbientVisualMode.mandala,
+        onTap: () => _safeCall(
+          () => controller.setCenterVisualMode(NeomAmbientVisualMode.mandala),
+        ),
+      ),
+      (
+        key: const ValueKey('portal-scene-fractal'),
+        icon: Icons.blur_on_rounded,
+        label: isEs ? 'Fractales' : 'Fractals',
+        color: const Color(0xFFBA68C8),
+        selected: activeMode == NeomAmbientVisualMode.fractal,
+        onTap: () => _safeCall(
+          () => controller.setCenterVisualMode(NeomAmbientVisualMode.fractal),
+        ),
+      ),
+      (
+        key: const ValueKey('portal-scene-cymatics'),
+        icon: Icons.grain_rounded,
+        label: isEs ? 'Cimática' : 'Cymatics',
+        color: const Color(0xFF4FC3F7),
+        selected: activeMode == NeomAmbientVisualMode.cymatics,
+        onTap: () => _safeCall(
+          () => controller.setCenterVisualMode(NeomAmbientVisualMode.cymatics),
+        ),
+      ),
+      (
+        key: const ValueKey('portal-scene-flocking'),
+        icon: Icons.scatter_plot_rounded,
+        label: 'NeuroFlocking',
+        color: const Color(0xFF4DD0E1),
+        selected: activeMode == NeomAmbientVisualMode.flocking,
+        onTap: () => _safeCall(
+          () => controller.setCenterVisualMode(NeomAmbientVisualMode.flocking),
+        ),
+      ),
+      (
+        key: const ValueKey('portal-scene-neuromandala'),
+        icon: Icons.flare_rounded,
+        label: 'NeuroMandala',
+        color: const Color(0xFFF06292),
+        selected: activeMode == NeomAmbientVisualMode.neuromandala,
+        onTap: () => _safeCall(
+          () => controller.setCenterVisualMode(
+            NeomAmbientVisualMode.neuromandala,
+          ),
+        ),
+      ),
+      (
+        key: const ValueKey('portal-scene-all'),
+        icon: Icons.auto_awesome_rounded,
+        label: isEs ? 'Catálogo →' : 'Catalog →',
+        color: Colors.amberAccent,
+        selected: false,
+        onTap: () => Sint.toNamed(AppRouteConstants.chamberExperiences),
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final singleCol =
+            constraints.maxWidth < 210 ||
+            MediaQuery.textScalerOf(context).scale(12) > 18;
+        final cols = singleCol ? 1 : 2;
+        final tileWidth =
+            ((constraints.maxWidth - (cols - 1) * 5) / cols).clamp(90.0, 400.0);
+
+        return Wrap(
+          spacing: 5,
+          runSpacing: 5,
+          children: [
+            for (final s in scenes)
+              SizedBox(
+                width: tileWidth,
+                child: InkWell(
+                  key: s.key,
+                  borderRadius: BorderRadius.circular(9),
+                  onTap: s.onTap,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: s.selected
+                          ? s.color.withValues(alpha: 0.24)
+                          : s.color.withValues(alpha: 0.07),
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(
+                        color: s.selected
+                            ? s.color.withValues(alpha: 0.90)
+                            : s.color.withValues(alpha: 0.26),
+                        width: s.selected ? 1.3 : 0.8,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(s.icon, size: 13.5, color: s.color),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            s.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: s.selected ? Colors.white : Colors.white70,
+                              fontSize: 10.5,
+                              fontWeight: s.selected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildSymbolWrap({
+    required bool isEs,
+    required String locale,
+    required bool customSymbol,
+    required NeomSoundscapePreset activePreset,
+  }) {
+    return Wrap(
+      spacing: 4,
+      runSpacing: 4,
+      children: [
+        for (final preset in NeomSoundscapeCatalog.all)
+          Builder(
+            builder: (_) {
+              final selected = customSymbol && activePreset.id == preset.id;
+              final glow = Color(preset.glowColorValue);
+              final shortName =
+                  preset.getName(locale).split('·').first.trim();
+              return InkWell(
+                key: ValueKey('portal-symbol-${preset.id}'),
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => _safeCall(
+                  () => controller.selectCenterSymbolPreset(preset),
+                ),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? glow.withValues(alpha: 0.26)
+                        : Colors.white.withValues(alpha: 0.04),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: selected
+                          ? glow
+                          : glow.withValues(alpha: 0.28),
+                      width: selected ? 1.2 : 0.8,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        preset.centerGlyph,
+                        style: TextStyle(
+                          color: selected ? Colors.white : glow,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          shortName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: selected ? Colors.white : Colors.white70,
+                            fontSize: 10,
+                            fontWeight: selected
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+      ],
+    );
+  }
+
+  Widget _buildGradualSoundLayers({
+    required BuildContext context,
+    required String locale,
+    required bool isEs,
+  }) {
+    final omOn = _readBool(() => controller.ambientOmmingEnabled.value);
+    final airOn = _readBool(() => controller.ambientAirEnabled.value);
+    final instOn = _readBool(() => controller.ambientInstrumentEnabled.value);
+    final mantra = _readEnum(
+      () => controller.ambientMantra.value,
+      NeomMantraVoice.om,
+    );
+    final air = _readEnum(
+      () => controller.ambientAtmosphere.value,
+      NeomAtmosphereType.cosmicWind,
+    );
+    final inst = _readEnum(
+      () => controller.ambientInstrument.value,
+      NeomInstrumentType.tibetanGong,
+    );
+    final omMix = _readDouble(() => controller.ambientOmmingMix.value, 0.55);
+    final airMix = _readDouble(() => controller.ambientAirMix.value, 0.35);
+    final instMix = _readDouble(
+      () => controller.ambientInstrumentMix.value,
+      0.50,
+    );
+
+    final sliderTheme = SliderTheme.of(context).copyWith(
+      trackHeight: 2.2,
+      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4.5),
+      overlayShape: const RoundSliderOverlayShape(overlayRadius: 9),
+    );
+
+    Widget layerCard({
+      required Key key,
+      required IconData icon,
+      required String label,
+      required bool active,
+      required Color color,
+      required double mix,
+      required VoidCallback onToggle,
+      required ValueChanged<double> onMix,
+      Widget? trailing,
+    }) {
+      return Container(
+        margin: const EdgeInsets.only(bottom: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        decoration: BoxDecoration(
+          color: active
+              ? color.withValues(alpha: 0.12)
+              : Colors.white.withValues(alpha: 0.03),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: active
+                ? color.withValues(alpha: 0.55)
+                : Colors.white.withValues(alpha: 0.10),
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: InkWell(
+                    key: key,
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: onToggle,
+                    child: Row(
+                      children: [
+                        Icon(
+                          icon,
+                          size: 13.5,
+                          color: active ? color : Colors.white54,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: active ? Colors.white : Colors.white60,
+                              fontSize: 11,
+                              fontWeight:
+                                  active ? FontWeight.w700 : FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                ?trailing,
+                const SizedBox(width: 4),
+                InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: onToggle,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: active
+                          ? color.withValues(alpha: 0.25)
+                          : Colors.white.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      active ? 'ON' : 'OFF',
+                      style: TextStyle(
+                        color: active ? color : Colors.white38,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (active)
+              SizedBox(
+                height: 22,
+                child: SliderTheme(
+                  data: sliderTheme.copyWith(
+                    activeTrackColor: color,
+                    thumbColor: color,
+                    inactiveTrackColor: Colors.white12,
+                  ),
+                  child: Slider(
+                    min: 0.05,
+                    max: 1.0,
+                    value: mix.clamp(0.05, 1.0),
+                    onChanged: onMix,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        layerCard(
+          key: const ValueKey('chamber-layer-omming'),
+          icon: Icons.record_voice_over_rounded,
+          label: omOn ? '${mantra.glyph} ${mantra.label}' : 'Omming',
+          active: omOn,
+          color: const Color(0xFFBA68C8),
+          mix: omMix,
+          onToggle: () => _safeCall(controller.toggleAmbientOmming),
+          onMix: (v) => _safeCall(() => controller.setAmbientOmmingMix(v)),
+        ),
+        layerCard(
+          key: const ValueKey('chamber-layer-air'),
+          icon: Icons.air_rounded,
+          label: airOn ? air.label(locale) : (isEs ? 'Ambiente' : 'Ambience'),
+          active: airOn,
+          color: Colors.cyanAccent,
+          mix: airMix,
+          onToggle: () => _safeCall(controller.toggleAmbientAir),
+          onMix: (v) => _safeCall(() => controller.setAmbientAirMix(v)),
+        ),
+        layerCard(
+          key: const ValueKey('chamber-layer-instrument'),
+          icon: Icons.music_note_rounded,
+          label: instOn
+              ? inst.label(locale)
+              : (isEs ? 'Instrumento' : 'Instrument'),
+          active: instOn,
+          color: const Color(0xFFFFB74D),
+          mix: instMix,
+          onToggle: () => _safeCall(controller.toggleAmbientInstrument),
+          onMix: (v) => _safeCall(() => controller.setAmbientInstrumentMix(v)),
+          trailing: IconButton(
+            constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+            padding: EdgeInsets.zero,
+            tooltip: isEs ? 'Sonar ahora' : 'Strike now',
+            icon: const Icon(
+              Icons.notifications_active_rounded,
+              size: 13.5,
+              color: Color(0xFFFFB74D),
+            ),
+            onPressed: () => _safeCall(controller.strikeAmbientInstrument),
+          ),
+        ),
+      ],
     );
   }
 }

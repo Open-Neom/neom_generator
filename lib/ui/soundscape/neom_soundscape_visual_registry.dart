@@ -11,6 +11,7 @@ enum NeomAmbientVisualMode {
   mandala,
   fractal,
   cymatics,
+  flocking,
   neuromandala;
 
   String label(String locale) {
@@ -20,6 +21,7 @@ enum NeomAmbientVisualMode {
       mandala => 'Mandala',
       fractal => isEs ? 'Fractales' : 'Fractals',
       cymatics => isEs ? 'Cimática' : 'Cymatics',
+      flocking => 'NeuroFlocking',
       neuromandala => 'NeuroMandala',
     };
   }
@@ -29,6 +31,7 @@ enum NeomAmbientVisualMode {
     mandala => Icons.spa_rounded,
     fractal => Icons.blur_on_rounded,
     cymatics => Icons.grain_rounded,
+    flocking => Icons.scatter_plot_rounded,
     neuromandala => Icons.flare_rounded,
   };
 }

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:neom_core/utils/constants/app_route_constants.dart';
 import 'package:sint/sint.dart';
 
 import '../../engine/audio/neom_propiarmonia_tracker.dart';
@@ -18,8 +17,9 @@ void launchChamberLivingExperience(
   NeomAmbientVisualMode targetMode = mode ?? NeomAmbientVisualMode.spatial3d;
   if (mode == null) {
     try {
-      targetMode = controller.preferredLivingVisualMode.value;
-    } on NoSuchMethodError {
+      targetMode = controller.centerVisualMode.value ??
+          controller.preferredLivingVisualMode.value;
+    } catch (_) {
       targetMode = NeomAmbientVisualMode.spatial3d;
     }
   }
@@ -28,6 +28,7 @@ void launchChamberLivingExperience(
     'fromChamber': true,
   };
   try {
+    args['presetId'] = controller.centerPortalPresetId.value;
     args['wasPlaying'] = controller.isPlaying.value;
     args['carrierHz'] = controller.effectiveFrequency;
     args['binauralBeatHz'] = controller.currentBeat.value;
@@ -38,6 +39,16 @@ void launchChamberLivingExperience(
     args['breathEnabled'] = controller.breathMode.value != NeomBreathMode.off;
     args['breathRpm'] = controller.breathRate.value;
     args['breathDepth'] = controller.breathDepth.value;
+    args['ambientOmmingEnabled'] = controller.ambientOmmingEnabled.value;
+    args['ambientAirEnabled'] = controller.ambientAirEnabled.value;
+    args['ambientInstrumentEnabled'] =
+        controller.ambientInstrumentEnabled.value;
+    args['ambientOmmingMix'] = controller.ambientOmmingMix.value;
+    args['ambientAirMix'] = controller.ambientAirMix.value;
+    args['ambientInstrumentMix'] = controller.ambientInstrumentMix.value;
+    args['ambientMantra'] = controller.ambientMantra.value;
+    args['ambientAtmosphere'] = controller.ambientAtmosphere.value;
+    args['ambientInstrument'] = controller.ambientInstrument.value;
   } catch (_) {
     // Lightweight test fakes may omit optional audio/spatial fields.
   }
@@ -209,60 +220,59 @@ class ChamberExperiencesSpotlight extends StatelessWidget {
 
   const ChamberExperiencesSpotlight({super.key, required this.controller});
 
+  void _selectCenterMode(NeomAmbientVisualMode? mode) {
+    try {
+      controller.setCenterVisualMode(mode);
+    } catch (_) {
+      launchChamberLivingExperience(controller, mode: mode);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isEs = (Sint.locale?.languageCode ?? 'es') == 'es';
     final items = [
       (
+        icon: Icons.hub_rounded,
+        label: isEs ? 'ॐ Cibernético' : 'ॐ Cybernetic',
+        color: const Color(0xFF0095B6),
+        onTap: () => _selectCenterMode(null),
+      ),
+      (
         icon: Icons.view_in_ar_rounded,
         label: isEs ? 'Espacio 3D' : '3D Space',
         color: const Color(0xFF64FFDA),
-        onTap: () => launchChamberLivingExperience(
-          controller,
-          mode: NeomAmbientVisualMode.spatial3d,
-        ),
+        onTap: () => _selectCenterMode(NeomAmbientVisualMode.spatial3d),
       ),
       (
         icon: Icons.spa_rounded,
-        label: isEs ? 'Mandalas & OM' : 'Mandala & OM',
+        label: isEs ? 'Mandalas' : 'Mandalas',
         color: const Color(0xFFFFB74D),
-        onTap: () => launchChamberLivingExperience(
-          controller,
-          mode: NeomAmbientVisualMode.mandala,
-        ),
+        onTap: () => _selectCenterMode(NeomAmbientVisualMode.mandala),
       ),
       (
         icon: Icons.blur_on_rounded,
         label: isEs ? 'Fractales' : 'Fractals',
         color: const Color(0xFFBA68C8),
-        onTap: () => launchChamberLivingExperience(
-          controller,
-          mode: NeomAmbientVisualMode.fractal,
-        ),
+        onTap: () => _selectCenterMode(NeomAmbientVisualMode.fractal),
       ),
       (
         icon: Icons.grain_rounded,
         label: isEs ? 'Cimática' : 'Cymatics',
         color: const Color(0xFF4FC3F7),
-        onTap: () => launchChamberLivingExperience(
-          controller,
-          mode: NeomAmbientVisualMode.cymatics,
-        ),
+        onTap: () => _selectCenterMode(NeomAmbientVisualMode.cymatics),
       ),
       (
         icon: Icons.scatter_plot_rounded,
         label: 'NeuroFlocking',
         color: const Color(0xFF4DD0E1),
-        onTap: () => Sint.toNamed(
-          AppRouteConstants.flockingFullscreen,
-          arguments: controller.painterEngine,
-        ),
+        onTap: () => _selectCenterMode(NeomAmbientVisualMode.flocking),
       ),
       (
         icon: Icons.auto_awesome_rounded,
-        label: isEs ? 'Todas →' : 'All →',
+        label: isEs ? 'Ampliar ⛶' : 'Expand ⛶',
         color: Colors.amberAccent,
-        onTap: () => Sint.toNamed(AppRouteConstants.chamberExperiences),
+        onTap: () => launchChamberLivingExperience(controller),
       ),
     ];
 

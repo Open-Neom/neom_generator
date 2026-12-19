@@ -712,6 +712,10 @@ class ChamberPlaybackButton extends StatelessWidget {
   final VoidCallback onPressed;
   final double iconSize;
   final double pulse;
+  final String? symbolGlyph;
+  final Color? accentColor;
+  final Color? secondaryColor;
+  final bool translucentBackdrop;
 
   const ChamberPlaybackButton({
     super.key,
@@ -720,6 +724,10 @@ class ChamberPlaybackButton extends StatelessWidget {
     required this.onPressed,
     this.iconSize = 46,
     this.pulse = 0.0,
+    this.symbolGlyph,
+    this.accentColor,
+    this.secondaryColor,
+    this.translucentBackdrop = false,
   });
 
   @override
@@ -730,12 +738,15 @@ class ChamberPlaybackButton extends StatelessWidget {
                 : GeneratorTranslationConstants.activateChamber)
             .tr;
     final clampedPulse = pulse.clamp(0.0, 1.0);
+    final baseAccent = accentColor ?? AppColor.bondiBlue;
+    final deepAccent = secondaryColor ?? const Color(0xFF4B0082);
     final activeColor = Color.lerp(
-      AppColor.bondiBlue,
-      const Color(0xFF99F6FF),
-      clampedPulse * 0.65,
+      baseAccent,
+      Colors.white,
+      clampedPulse * 0.48,
     )!;
     final ringSize = iconSize + 24;
+    final hasCustomGlyph = symbolGlyph != null && symbolGlyph!.isNotEmpty;
 
     return Tooltip(
       message: label,
@@ -761,11 +772,15 @@ class ChamberPlaybackButton extends StatelessWidget {
                 gradient: requested
                     ? RadialGradient(
                         colors: [
-                          AppColor.bondiBlue.withAlpha(
-                            (95 + clampedPulse * 70).round(),
+                          baseAccent.withAlpha(
+                            ((translucentBackdrop ? 75 : 95) +
+                                    clampedPulse * 70)
+                                .round(),
                           ),
-                          const Color(0xFF4B0082).withAlpha(
-                            (130 + clampedPulse * 60).round(),
+                          deepAccent.withAlpha(
+                            ((translucentBackdrop ? 85 : 130) +
+                                    clampedPulse * 55)
+                                .round(),
                           ),
                           Colors.transparent,
                         ],
@@ -773,27 +788,39 @@ class ChamberPlaybackButton extends StatelessWidget {
                       )
                     : RadialGradient(
                         colors: [
-                          Colors.white.withAlpha(22),
-                          Colors.black.withAlpha(70),
+                          (hasCustomGlyph ? baseAccent : Colors.white)
+                              .withAlpha(translucentBackdrop ? 46 : 22),
+                          Colors.black.withAlpha(
+                            translucentBackdrop ? 115 : 70,
+                          ),
                         ],
                       ),
                 border: Border.all(
                   color: requested
                       ? activeColor.withAlpha((160 + clampedPulse * 85).round())
-                      : Colors.white24,
+                      : (hasCustomGlyph
+                            ? baseAccent.withAlpha(140)
+                            : Colors.white24),
                   width: requested ? 2.0 : 1.2,
                 ),
                 boxShadow: requested
                     ? [
                         BoxShadow(
-                          color: AppColor.bondiBlue.withAlpha(
+                          color: baseAccent.withAlpha(
                             (80 + clampedPulse * 110).round(),
                           ),
                           blurRadius: 18 + clampedPulse * 18,
                           spreadRadius: 2 + clampedPulse * 5,
                         ),
                       ]
-                    : null,
+                    : (hasCustomGlyph
+                          ? [
+                              BoxShadow(
+                                color: baseAccent.withAlpha(55),
+                                blurRadius: 12,
+                              ),
+                            ]
+                          : null),
               ),
               child: Stack(
                 alignment: Alignment.center,
@@ -802,21 +829,44 @@ class ChamberPlaybackButton extends StatelessWidget {
                     SizedBox(
                       width: iconSize + 16,
                       height: iconSize + 16,
-                      child: const CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: baseAccent,
+                      ),
                     ),
-                  FaIcon(
-                    FontAwesomeIcons.om,
-                    size: iconSize,
-                    color: requested ? activeColor : Colors.white70,
-                    shadows: requested
-                        ? [
-                            Shadow(
-                              color: AppColor.bondiBlue.withAlpha(220),
-                              blurRadius: 12 + clampedPulse * 10,
-                            ),
-                          ]
-                        : null,
-                  ),
+                  if (hasCustomGlyph)
+                    Text(
+                      symbolGlyph!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: symbolGlyph!.length > 2
+                            ? iconSize * 0.44
+                            : iconSize * 0.66,
+                        fontWeight: FontWeight.w800,
+                        height: 1.0,
+                        color: requested ? activeColor : Colors.white,
+                        shadows: [
+                          Shadow(
+                            color: baseAccent.withAlpha(requested ? 235 : 140),
+                            blurRadius: requested ? (14 + clampedPulse * 12) : 8,
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    FaIcon(
+                      FontAwesomeIcons.om,
+                      size: iconSize,
+                      color: requested ? activeColor : Colors.white70,
+                      shadows: requested
+                          ? [
+                              Shadow(
+                                color: baseAccent.withAlpha(220),
+                                blurRadius: 12 + clampedPulse * 10,
+                              ),
+                            ]
+                          : null,
+                    ),
                 ],
               ),
             ),

@@ -311,14 +311,35 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
       _fromChamberPureMode = true;
       _handOffToChamber = true;
       _wasPlayingFromChamber = args['wasPlaying'] == true || _engine.isPlaying;
-      // Preserve Cámara Neom's exact pure state on expand: keep additive
-      // soundscape layers muted until the user enables them one by one,
+      // Preserve Cámara Neom's exact state on expand: keep additive
+      // soundscape layers muted unless already turned ON in Cámara Neom,
       // and avoid pasting a Mandala overlay over pure Cymatics/Fractals.
       _droneMix = 1.0;
       _droneWarmth = 0.0;
-      _ommingMix = 0.0;
-      _airMix = 0.0;
-      _instrumentMix = 0.0;
+      final omOn = args['ambientOmmingEnabled'] == true;
+      final airOn = args['ambientAirEnabled'] == true;
+      final instOn = args['ambientInstrumentEnabled'] == true;
+      if (args['ambientMantra'] is NeomMantraVoice) {
+        _mantra = args['ambientMantra'] as NeomMantraVoice;
+      }
+      if (args['ambientAtmosphere'] is NeomAtmosphereType) {
+        _atmosphere = args['ambientAtmosphere'] as NeomAtmosphereType;
+      }
+      if (args['ambientInstrument'] is NeomInstrumentType) {
+        _instrument = args['ambientInstrument'] as NeomInstrumentType;
+      }
+      final omMixArg = args['ambientOmmingMix'];
+      final airMixArg = args['ambientAirMix'];
+      final instMixArg = args['ambientInstrumentMix'];
+      _ommingMix = omOn
+          ? (omMixArg is num ? omMixArg.toDouble().clamp(0.0, 1.0) : 0.55)
+          : 0.0;
+      _airMix = airOn
+          ? (airMixArg is num ? airMixArg.toDouble().clamp(0.0, 1.0) : 0.35)
+          : 0.0;
+      _instrumentMix = instOn
+          ? (instMixArg is num ? instMixArg.toDouble().clamp(0.0, 1.0) : 0.50)
+          : 0.0;
       if (_visualMode != NeomAmbientVisualMode.mandala) {
         _overlayMandalaAura = false;
       }

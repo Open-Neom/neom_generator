@@ -9,11 +9,9 @@ import 'package:neom_commons/utils/constants/translations/app_translation_consta
 import 'package:neom_core/domain/model/neom/neom_neuro_state.dart';
 import 'package:neom_core/utils/constants/app_route_constants.dart';
 import 'package:sint/sint.dart';
-import 'package:sleek_circular_slider/sleek_circular_slider.dart';
 
 import '../../utils/constants/generator_translation_constants.dart';
 import '../../utils/constants/neom_generator_constants.dart';
-import '../../utils/constants/neom_slider_constants.dart';
 import '../../utils/enums/neom_numeric_target.dart';
 import '../neom_generator_controller.dart';
 import '../painters/circuit_wave_painter.dart';
@@ -29,6 +27,7 @@ import '../panels/neom_modulation_control_panel.dart';
 import '../panels/neom_neuro_state_control_panel.dart';
 import '../panels/neom_spatial_control_panel.dart';
 import '../widgets/camara_neom_tutorial.dart';
+import '../widgets/chamber_center_portal.dart';
 import '../widgets/chamber_controls.dart';
 import '../widgets/chamber_inline_experiences_panel.dart';
 import '../widgets/chamber_practice_tools.dart';
@@ -355,21 +354,11 @@ class NeomGeneratorWebPage extends StatelessWidget {
                 saveError: controller.recordingSaveError.value,
                 onRetrySave: controller.retryPendingRecordings,
               ),
-              SizedBox(
-                width: double.infinity,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    _buildCircularSliders(context, size: dialSize),
-                    Positioned(
-                      top: 4,
-                      right: 4,
-                      child: ChamberDialFullscreenButton(
-                        controller: controller,
-                      ),
-                    ),
-                  ],
-                ),
+              ChamberCenterPortalDial(
+                controller: controller,
+                size: dialSize,
+                dialKey: const ValueKey('chamber-web-dial'),
+                onPlayToggle: () => controller.playStopPreview(),
               ),
               const SizedBox(height: 6),
               _buildFrequencyDisplays(context),
@@ -539,144 +528,6 @@ class NeomGeneratorWebPage extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  Widget _buildCircularSliders(BuildContext context, {required double size}) {
-    return Obx(() {
-      final posX = controller.posX.value;
-      final posY = controller.posY.value;
-      final posZ = controller.posZ.value;
-      final scale = (size / 350.0).clamp(0.75, 1.35);
-
-      CircularSliderAppearance ring(
-        double fraction,
-        double start,
-        double range,
-        CustomSliderWidths baseWidths,
-        CustomSliderColors colors,
-      ) => CircularSliderAppearance(
-        size: size * fraction,
-        startAngle: start,
-        angleRange: range,
-        customWidths: CustomSliderWidths(
-          trackWidth: (baseWidths.trackWidth ?? 2) * scale,
-          progressBarWidth: (baseWidths.progressBarWidth ?? 10) * scale,
-          shadowWidth: (baseWidths.shadowWidth ?? 12) * scale,
-        ),
-        customColors: colors,
-        animationEnabled: false,
-      );
-
-      return SizedBox.square(
-        key: const ValueKey('chamber-web-dial'),
-        dimension: size,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            SleekCircularSlider(
-              appearance: ring(
-                1.0,
-                180,
-                360,
-                NeomSliderConstants.customWidth01,
-                NeomSliderConstants.customColors01,
-              ),
-              min: NeomGeneratorConstants.frequencyMin,
-              max: controller.isAdmin
-                  ? NeomGeneratorConstants.frequencyMax
-                  : NeomGeneratorConstants.frequencyLimit,
-              initialValue: controller.currentFreq.value.clamp(
-                NeomGeneratorConstants.frequencyMin,
-                controller.isAdmin
-                    ? NeomGeneratorConstants.frequencyMax
-                    : NeomGeneratorConstants.frequencyLimit,
-              ),
-              onChange: (double val) async =>
-                  await controller.setFrequency(val),
-              innerWidget: (double value) {
-                return Align(
-                  alignment: Alignment.center,
-                  child: SleekCircularSlider(
-                    appearance: ring(
-                      0.83,
-                      360,
-                      180,
-                      NeomSliderConstants.customWidth02,
-                      NeomSliderConstants.customColors02,
-                    ),
-                    min: NeomGeneratorConstants.positionMin,
-                    max: NeomGeneratorConstants.positionMax,
-                    initialValue: -posX,
-                    onChange: (double val) {
-                      controller.setParameterPosition(
-                        x: -val,
-                        y: controller.posY.value,
-                        z: controller.posZ.value,
-                      );
-                    },
-                    innerWidget: (double v) {
-                      return Align(
-                        alignment: Alignment.center,
-                        child: SleekCircularSlider(
-                          appearance: ring(
-                            0.62,
-                            90,
-                            270,
-                            NeomSliderConstants.customWidth03,
-                            NeomSliderConstants.customColors03,
-                          ),
-                          min: NeomGeneratorConstants.positionMin,
-                          max: NeomGeneratorConstants.positionMax,
-                          initialValue: posY,
-                          onChange: (double val) {
-                            controller.setParameterPosition(
-                              x: controller.posX.value,
-                              y: val,
-                              z: controller.posZ.value,
-                            );
-                          },
-                          innerWidget: (double v) {
-                            return Align(
-                              alignment: Alignment.center,
-                              child: SleekCircularSlider(
-                                appearance: ring(
-                                  0.43,
-                                  270,
-                                  270,
-                                  NeomSliderConstants.customWidth04,
-                                  NeomSliderConstants.customColors04,
-                                ),
-                                min: NeomGeneratorConstants.positionMin,
-                                max: NeomGeneratorConstants.positionMax,
-                                initialValue: posZ,
-                                onChange: (double val) {
-                                  controller.setParameterPosition(
-                                    x: controller.posX.value,
-                                    y: controller.posY.value,
-                                    z: val,
-                                  );
-                                },
-                                innerWidget: (_) => const SizedBox.shrink(),
-                              ),
-                            );
-                          },
-                        ),
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
-            // Center the glowing OM playback toggle proportionally inside the
-            // innermost ring while preserving >=64px touch target.
-            _OmButton(
-              controller: controller,
-              iconSize: (size * 0.17).clamp(46.0, 74.0),
-            ),
-          ],
-        ),
-      );
-    });
   }
 
   Widget _buildFrequencyDisplays(BuildContext context) => Obx(() {
@@ -1305,42 +1156,3 @@ class _ChamberControlDeckState extends State<_ChamberControlDeck> {
     );
   }
 }
-
-/// Om button with binaural-beat-synced pulsing glow when playing.
-class _OmButton extends StatelessWidget {
-  final NeomGeneratorController controller;
-  final double iconSize;
-  const _OmButton({required this.controller, this.iconSize = 50});
-
-  @override
-  Widget build(BuildContext context) {
-    return Obx(() {
-      final playing = controller.isPlaying.value;
-      final requested = controller.playbackRequested.value;
-      final transitioning = controller.isPlaybackTransitioning.value;
-      final beat = controller.currentBeat.value.clamp(0.5, 50.0);
-      final halfCycleMs = (1000 / beat).round().clamp(100, 2000);
-      return VisualAnimation(
-        active: playing,
-        respectReducedMotion: false,
-        duration: Duration(milliseconds: halfCycleMs * 2),
-        builder: (_, clock, _) => AnimatedBuilder(
-          animation: clock,
-          builder: (_, _) {
-            final pulse = playing ? 1 - (2 * clock.value - 1).abs() : 0.0;
-            return ChamberPlaybackButton(
-              requested: requested,
-              transitioning: transitioning,
-              iconSize: iconSize,
-              pulse: pulse,
-              onPressed: () => controller.playStopPreview(),
-            );
-          },
-        ),
-      );
-    });
-  }
-}
-
-/// Inline-editable frequency box. Double-click toggles between
-/// display mode and a text field inside the same container.

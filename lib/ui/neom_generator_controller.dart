@@ -45,10 +45,12 @@ import '../data/implementations/incienso_portable_file.dart';
 import '../data/implementations/incienso_recorder.dart';
 import '../data/implementations/incienso_tracker.dart';
 import '../data/incienso_catalog.dart';
+import '../data/neom_soundscape_catalog.dart';
 import '../domain/models/incienso.dart';
 import '../domain/models/incienso_audio_state.dart';
 import '../domain/models/incienso_review.dart';
 import '../domain/models/incienso_session.dart';
+import '../domain/models/neom_soundscape_preset.dart';
 import '../domain/use_cases/neom_generator_service.dart';
 import '../engine/audio/neom_propiarmonia_tracker.dart';
 import '../engine/audio/neom_voice_capture.dart';
@@ -58,6 +60,7 @@ import '../engine/neom_breath_engine.dart';
 import '../engine/neom_frequency_painter_engine.dart';
 import '../engine/neom_modulator_engine.dart';
 import '../engine/neom_sine_engine.dart';
+import '../engine/neom_soundscape_engine.dart';
 import '../engine/visual_frame_timing.dart';
 import '../utils/constants/generator_translation_constants.dart';
 import '../utils/constants/neom_generator_constants.dart';
@@ -160,6 +163,25 @@ class NeomGeneratorController extends SintController
   final RxBool autoMeasureOmming = true.obs;
   final Rx<NeomAmbientVisualMode> preferredLivingVisualMode =
       NeomAmbientVisualMode.spatial3d.obs;
+
+  // Unified Center Portal visual template & symbol (null = classic Cybernetic OM)
+  final Rxn<NeomAmbientVisualMode> centerVisualMode =
+      Rxn<NeomAmbientVisualMode>();
+  final RxString centerPortalPresetId = NeomSoundscapeCatalog.thirdEyeOm.id.obs;
+  final RxBool useCustomCenterSymbol = false.obs;
+
+  // Optional gradual additive sound layers inside Cámara Neom (all OFF by default)
+  final RxBool ambientOmmingEnabled = false.obs;
+  final RxBool ambientAirEnabled = false.obs;
+  final RxBool ambientInstrumentEnabled = false.obs;
+  final Rx<NeomMantraVoice> ambientMantra = NeomMantraVoice.om.obs;
+  final Rx<NeomAtmosphereType> ambientAtmosphere =
+      NeomAtmosphereType.cosmicWind.obs;
+  final Rx<NeomInstrumentType> ambientInstrument =
+      NeomInstrumentType.tibetanGong.obs;
+  final RxDouble ambientOmmingMix = 0.55.obs;
+  final RxDouble ambientAirMix = 0.35.obs;
+  final RxDouble ambientInstrumentMix = 0.50.obs;
 
   // Posición Espacial (Solo visual/guardado por ahora en modo binaural)
   final RxDouble posX = 0.0.obs;
@@ -2652,5 +2674,168 @@ class NeomGeneratorController extends SintController
     _pendingRecordings.add(incienso);
     await _retainRecording(incienso);
     return _pendingRecordings.any((r) => r.id == incienso.id) ? null : incienso;
+  }
+
+  // ── Unified Center Portal (Visual Mode & Symbol) + Gradual Sound Layers ──
+
+  /// Ordered visual templates cyclable directly on Cámara Neom's center dial.
+  /// `null` represents the iconic Cybernetic OM template.
+  static const List<NeomAmbientVisualMode?> centerPortalTemplates = [
+    null, // Cibernético · ॐ
+    NeomAmbientVisualMode.spatial3d,
+    NeomAmbientVisualMode.mandala,
+    NeomAmbientVisualMode.fractal,
+    NeomAmbientVisualMode.cymatics,
+    NeomAmbientVisualMode.flocking,
+    NeomAmbientVisualMode.neuromandala,
+  ];
+
+  NeomSoundscapePreset get activeCenterPortalPreset =>
+      NeomSoundscapeCatalog.byId(centerPortalPresetId.value) ??
+      NeomSoundscapeCatalog.thirdEyeOm;
+
+  void setCenterVisualMode(NeomAmbientVisualMode? mode) {
+    centerVisualMode.value = mode;
+    if (mode != null) {
+      preferredLivingVisualMode.value = mode;
+    } else {
+      useCustomCenterSymbol.value = false;
+    }
+  }
+
+  void cycleCenterVisualMode(int delta) {
+    final available = <NeomAmbientVisualMode?>[
+      null,
+      for (final mode in centerPortalTemplates.whereType<NeomAmbientVisualMode>())
+        if (NeomSoundscapeVisualRegistry.supports(mode) ||
+            mode == NeomAmbientVisualMode.mandala)
+          mode,
+    ];
+    final currentIdx = available.indexOf(centerVisualMode.value);
+    final baseIdx = currentIdx < 0 ? 0 : currentIdx;
+    final nextIdx = (baseIdx + delta) % available.length;
+    final nextMode = available[nextIdx < 0 ? nextIdx + available.length : nextIdx];
+    setCenterVisualMode(nextMode);
+  }
+
+  void selectCenterSymbolPreset(
+    NeomSoundscapePreset preset, {
+    bool promoteToAnimatedIfCybernetic = true,
+  }) {
+    centerPortalPresetId.value = preset.id;
+    useCustomCenterSymbol.value = true;
+    if (preset.mantra != NeomMantraVoice.none) {
+      ambientMantra.value = preset.mantra;
+    }
+    if (preset.atmosphere != NeomAtmosphereType.none) {
+      ambientAtmosphere.value = preset.atmosphere;
+    }
+    if (preset.instrument != NeomInstrumentType.none) {
+      ambientInstrument.value = preset.instrument;
+    }
+    if (promoteToAnimatedIfCybernetic && centerVisualMode.value == null) {
+      setCenterVisualMode(NeomAmbientVisualMode.mandala);
+    }
+    if (ambientOmmingEnabled.value ||
+        ambientAirEnabled.value ||
+        ambientInstrumentEnabled.value) {
+      _syncAmbientSoundscapeLayers();
+    }
+  }
+
+  void resetToCyberneticOm() {
+    centerVisualMode.value = null;
+    useCustomCenterSymbol.value = false;
+  }
+
+  bool get hasAnyAmbientSoundLayer =>
+      ambientOmmingEnabled.value ||
+      ambientAirEnabled.value ||
+      ambientInstrumentEnabled.value;
+
+  void toggleAmbientOmming() {
+    ambientOmmingEnabled.toggle();
+    _syncAmbientSoundscapeLayers();
+  }
+
+  void toggleAmbientAir() {
+    ambientAirEnabled.toggle();
+    _syncAmbientSoundscapeLayers();
+  }
+
+  void toggleAmbientInstrument() {
+    ambientInstrumentEnabled.toggle();
+    _syncAmbientSoundscapeLayers();
+    if (ambientInstrumentEnabled.value && isPlaying.value) {
+      _sineEngine.soundscape.triggerInstrument(ambientInstrument.value);
+    }
+  }
+
+  void setAmbientMantra(NeomMantraVoice mantra) {
+    ambientMantra.value = mantra;
+    if (mantra != NeomMantraVoice.none) {
+      ambientOmmingEnabled.value = true;
+    }
+    _syncAmbientSoundscapeLayers();
+  }
+
+  void setAmbientAtmosphere(NeomAtmosphereType atmosphere) {
+    ambientAtmosphere.value = atmosphere;
+    if (atmosphere != NeomAtmosphereType.none) {
+      ambientAirEnabled.value = true;
+    }
+    _syncAmbientSoundscapeLayers();
+  }
+
+  void setAmbientInstrument(NeomInstrumentType instrument) {
+    ambientInstrument.value = instrument;
+    if (instrument != NeomInstrumentType.none) {
+      ambientInstrumentEnabled.value = true;
+    }
+    _syncAmbientSoundscapeLayers();
+    if (ambientInstrumentEnabled.value && isPlaying.value) {
+      _sineEngine.soundscape.triggerInstrument(instrument);
+    }
+  }
+
+  void setAmbientOmmingMix(double mix) {
+    ambientOmmingMix.value = mix.clamp(0.0, 1.0);
+    _syncAmbientSoundscapeLayers();
+  }
+
+  void setAmbientAirMix(double mix) {
+    ambientAirMix.value = mix.clamp(0.0, 1.0);
+    _syncAmbientSoundscapeLayers();
+  }
+
+  void setAmbientInstrumentMix(double mix) {
+    ambientInstrumentMix.value = mix.clamp(0.0, 1.0);
+    _syncAmbientSoundscapeLayers();
+  }
+
+  void strikeAmbientInstrument() {
+    if (!ambientInstrumentEnabled.value) {
+      ambientInstrumentEnabled.value = true;
+    }
+    _syncAmbientSoundscapeLayers();
+    _sineEngine.soundscape.triggerInstrument(ambientInstrument.value);
+  }
+
+  void _syncAmbientSoundscapeLayers() {
+    final sc = _sineEngine.soundscape;
+    final anyActive = hasAnyAmbientSoundLayer;
+    sc.enabled = anyActive;
+    sc.droneMix = 1.0;
+    sc.droneWarmth = 0.0;
+    sc.mantra = ambientMantra.value;
+    sc.ommingMix = ambientOmmingEnabled.value ? ambientOmmingMix.value : 0.0;
+    sc.atmosphere = ambientAtmosphere.value;
+    sc.airMix = ambientAirEnabled.value ? ambientAirMix.value : 0.0;
+    sc.instrument = ambientInstrument.value;
+    sc.instrumentMix =
+        ambientInstrumentEnabled.value ? ambientInstrumentMix.value : 0.0;
+    if (anyActive) {
+      unawaited(sc.ensureDefaultAssetsLoaded());
+    }
   }
 }
