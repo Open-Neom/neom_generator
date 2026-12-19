@@ -308,34 +308,34 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final singleCol =
-            constraints.maxWidth < 210 ||
+            constraints.maxWidth < 192 ||
             MediaQuery.textScalerOf(context).scale(12) > 18;
         final cols = singleCol ? 1 : 2;
         final tileWidth =
-            ((constraints.maxWidth - (cols - 1) * 5) / cols).clamp(90.0, 400.0);
+            ((constraints.maxWidth - (cols - 1) * 4) / cols).clamp(84.0, 400.0);
 
         return Wrap(
-          spacing: 5,
-          runSpacing: 5,
+          spacing: 4,
+          runSpacing: 4,
           children: [
             for (final s in scenes)
               SizedBox(
                 width: tileWidth,
                 child: InkWell(
                   key: s.key,
-                  borderRadius: BorderRadius.circular(9),
+                  borderRadius: BorderRadius.circular(8),
                   onTap: s.onTap,
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 160),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 7,
+                      horizontal: 6,
+                      vertical: 6,
                     ),
                     decoration: BoxDecoration(
                       color: s.selected
                           ? s.color.withValues(alpha: 0.24)
                           : s.color.withValues(alpha: 0.07),
-                      borderRadius: BorderRadius.circular(9),
+                      borderRadius: BorderRadius.circular(8),
                       border: Border.all(
                         color: s.selected
                             ? s.color.withValues(alpha: 0.90)
@@ -345,8 +345,8 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        Icon(s.icon, size: 13.5, color: s.color),
-                        const SizedBox(width: 5),
+                        Icon(s.icon, size: 12.5, color: s.color),
+                        const SizedBox(width: 4),
                         Expanded(
                           child: Text(
                             s.label,
@@ -354,7 +354,7 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: s.selected ? Colors.white : Colors.white70,
-                              fontSize: 10.5,
+                              fontSize: 10,
                               fontWeight: s.selected
                                   ? FontWeight.w700
                                   : FontWeight.w500,

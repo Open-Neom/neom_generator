@@ -163,6 +163,26 @@ class _ChamberPracticeToolbarState extends State<ChamberPracticeToolbar> {
                         label: Text(ChamberSeadExtension.registered!.label),
                         onPressed: () => _showSeadExtension(context),
                       ),
+              if (widget.compact)
+                Obx(
+                  () => controller.canReflectSession.value
+                      ? TextButton.icon(
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                          ),
+                          icon: const Icon(Icons.edit_note, size: 17),
+                          label: Text(
+                            GeneratorTranslationConstants.practiceReflection.tr,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          onPressed: controller.openSessionReflection,
+                        )
+                      : const SizedBox.shrink(),
+                ),
             ],
           ),
           FutureBuilder<List<Incienso>>(
@@ -221,17 +241,18 @@ class _ChamberPracticeToolbarState extends State<ChamberPracticeToolbar> {
               );
             },
           ),
-          Obx(
-            () => controller.canReflectSession.value
-                ? TextButton.icon(
-                    icon: const Icon(Icons.edit_note),
-                    label: Text(
-                      GeneratorTranslationConstants.practiceReflection.tr,
-                    ),
-                    onPressed: controller.openSessionReflection,
-                  )
-                : const SizedBox.shrink(),
-          ),
+          if (!widget.compact)
+            Obx(
+              () => controller.canReflectSession.value
+                  ? TextButton.icon(
+                      icon: const Icon(Icons.edit_note),
+                      label: Text(
+                        GeneratorTranslationConstants.practiceReflection.tr,
+                      ),
+                      onPressed: controller.openSessionReflection,
+                    )
+                  : const SizedBox.shrink(),
+            ),
         ],
       ),
     );

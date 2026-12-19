@@ -263,153 +263,168 @@ class NeomGeneratorWebPage extends StatelessWidget {
                       opacity: 0.26,
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                      child: Obx(
-                        () => CircuitWaveOverlay(
-                          engine: controller.painterEngine,
-                          isActive:
-                              controller.isPlaying.value &&
-                              controller.showCircuitWave.value,
-                          respectReducedMotion: false,
-                          primaryColor: AppColor.bondiBlue,
-                          secondaryColor: Colors.purpleAccent,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              // ═══ LEFT: Minimalist Sound/Practice Deck + Oscilloscope + Lissajous 2D ═══
-                              Flexible(
-                                flex: 1,
-                                child: _TheaterCurtain(
-                                  dimmed: controller.isPlaying.value,
-                                  child: Column(
-                                    children: [
-                                      Expanded(
-                                        child: CircuitNode(
-                                          child: _ChamberControlDeck(),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      // Oscilloscope lives cleanly in the Left Column so the Center Portal can fill the hero stage
-                                      KeyedSubtree(
-                                        key: const ValueKey(
-                                          'chamber-web-oscilloscope',
-                                        ),
-                                        child: _buildOscilloscopeCard(
-                                          context,
-                                          height: 94,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      // Lissajous 2D — pinned at bottom, matching Right 3D height
-                                      Obx(
-                                        () => PerimeterWaveWidget(
-                                          isActive:
-                                              controller.isPlaying.value &&
-                                              controller.showPerimeterWave.value,
-                                          respectReducedMotion: false,
-                                          engine: controller.painterEngine,
-                                          primaryColor: AppColor.bondiBlue,
-                                          secondaryColor: Colors.purpleAccent,
-                                          amplitude: 4,
-                                          strokeWidth: 1.0,
-                                          child: _buildPanel(
-                                            'LISSAJOUS',
-                                            SizedBox(
-                                              height: 96,
-                                              child: _buildLissajous(context),
+                      padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
+                      child: LayoutBuilder(
+                        builder: (context, outerConstraints) {
+                          // Slim Left & Right columns (~1/3 narrower than before)
+                          // so the centerpiece Portal claims maximum theater width.
+                          final sideWidth = (outerConstraints.maxWidth * 0.175)
+                              .clamp(218.0, 256.0);
+                          return Obx(
+                            () => CircuitWaveOverlay(
+                              engine: controller.painterEngine,
+                              isActive:
+                                  controller.isPlaying.value &&
+                                  controller.showCircuitWave.value,
+                              respectReducedMotion: false,
+                              primaryColor: AppColor.bondiBlue,
+                              secondaryColor: Colors.purpleAccent,
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  // ═══ LEFT (~17.5%): Sound/Practice Deck + Oscilloscope + Lissajous 2D ═══
+                                  SizedBox(
+                                    width: sideWidth,
+                                    child: _TheaterCurtain(
+                                      dimmed: controller.isPlaying.value,
+                                      child: Column(
+                                        children: [
+                                          Expanded(
+                                            child: CircuitNode(
+                                              child: _ChamberControlDeck(),
                                             ),
-                                            compact: true,
-                                            helpTooltip:
-                                                GeneratorTranslationConstants
-                                                    .helpLissajous
-                                                    .tr,
                                           ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-
-                              const SizedBox(width: 10),
-
-                              // ═══ CENTER: Giant Portal Dial + Session (Zero Slide-Down) ═══
-                              Flexible(
-                                flex: 2,
-                                child: Obx(
-                                  () => PerimeterWaveWidget(
-                                    isActive:
-                                        controller.isPlaying.value &&
-                                        controller.showPerimeterWave.value,
-                                    respectReducedMotion: false,
-                                    engine: controller.painterEngine,
-                                    primaryColor: AppColor.bondiBlue,
-                                    secondaryColor: Colors.purpleAccent,
-                                    amplitude: 7,
-                                    strokeWidth: 1.4,
-                                    child: _buildPrimaryDashboard(context),
-                                  ),
-                                ),
-                              ),
-
-                              const SizedBox(width: 10),
-
-                              // ═══ RIGHT: Inline Living Experiences + Patrón Armónico 3D ═══
-                              Flexible(
-                                flex: 1,
-                                child: _TheaterCurtain(
-                                  dimmed: controller.isPlaying.value,
-                                  child: Column(
-                                    children: [
-                                      Expanded(
-                                        child: CircuitNode(
-                                          child: ChamberInlineExperiencesPanel(
-                                            controller: controller,
+                                          const SizedBox(height: 6),
+                                          KeyedSubtree(
+                                            key: const ValueKey(
+                                              'chamber-web-oscilloscope',
+                                            ),
+                                            child: _buildOscilloscopeCard(
+                                              context,
+                                              height: 92,
+                                              compactHeader: sideWidth < 270,
+                                            ),
                                           ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      // Lissajous 3D — pinned at bottom, symmetric with Left Lissajous 2D
-                                      Obx(
-                                        () => PerimeterWaveWidget(
-                                          isActive:
-                                              controller.isPlaying.value &&
-                                              controller.showPerimeterWave.value,
-                                          respectReducedMotion: false,
-                                          engine: controller.painterEngine,
-                                          primaryColor: Colors.purpleAccent,
-                                          secondaryColor: AppColor.bondiBlue,
-                                          amplitude: 4,
-                                          strokeWidth: 1.0,
-                                          child: _buildPanel(
-                                            GeneratorTranslationConstants
-                                                .lissajous
-                                                .tr,
-                                            SizedBox(
-                                              height: 96,
-                                              child: Lissajous3DWidget(
-                                                engine:
-                                                    controller.painterEngine,
-                                                baseColor:
-                                                    AppColor.getAccentColor(),
-                                                respectReducedMotion: false,
+                                          const SizedBox(height: 6),
+                                          Obx(
+                                            () => PerimeterWaveWidget(
+                                              isActive:
+                                                  controller.isPlaying.value &&
+                                                  controller
+                                                      .showPerimeterWave
+                                                      .value,
+                                              respectReducedMotion: false,
+                                              engine: controller.painterEngine,
+                                              primaryColor: AppColor.bondiBlue,
+                                              secondaryColor:
+                                                  Colors.purpleAccent,
+                                              amplitude: 4,
+                                              strokeWidth: 1.0,
+                                              child: _buildPanel(
+                                                'LISSAJOUS',
+                                                SizedBox(
+                                                  height: 92,
+                                                  child: _buildLissajous(
+                                                    context,
+                                                  ),
+                                                ),
+                                                compact: true,
+                                                helpTooltip:
+                                                    GeneratorTranslationConstants
+                                                        .helpLissajous
+                                                        .tr,
                                               ),
                                             ),
-                                            compact: true,
-                                            helpTooltip:
-                                                GeneratorTranslationConstants
-                                                    .helpLissajous
-                                                    .tr,
                                           ),
-                                        ),
+                                        ],
                                       ),
-                                    ],
+                                    ),
                                   ),
-                                ),
+
+                                  const SizedBox(width: 8),
+
+                                  // ═══ CENTER (~65%): Giant Centered Portal + Bottom Control Dock ═══
+                                  Expanded(
+                                    child: Obx(
+                                      () => PerimeterWaveWidget(
+                                        isActive:
+                                            controller.isPlaying.value &&
+                                            controller.showPerimeterWave.value,
+                                        respectReducedMotion: false,
+                                        engine: controller.painterEngine,
+                                        primaryColor: AppColor.bondiBlue,
+                                        secondaryColor: Colors.purpleAccent,
+                                        amplitude: 7,
+                                        strokeWidth: 1.4,
+                                        child: _buildPrimaryDashboard(context),
+                                      ),
+                                    ),
+                                  ),
+
+                                  const SizedBox(width: 8),
+
+                                  // ═══ RIGHT (~17.5%): Portal / Symbols / Sound Layers + Patrón Armónico 3D ═══
+                                  SizedBox(
+                                    width: sideWidth,
+                                    child: _TheaterCurtain(
+                                      dimmed: controller.isPlaying.value,
+                                      child: Column(
+                                        children: [
+                                          Expanded(
+                                            child: CircuitNode(
+                                              child:
+                                                  ChamberInlineExperiencesPanel(
+                                                    controller: controller,
+                                                  ),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Obx(
+                                            () => PerimeterWaveWidget(
+                                              isActive:
+                                                  controller.isPlaying.value &&
+                                                  controller
+                                                      .showPerimeterWave
+                                                      .value,
+                                              respectReducedMotion: false,
+                                              engine: controller.painterEngine,
+                                              primaryColor: Colors.purpleAccent,
+                                              secondaryColor:
+                                                  AppColor.bondiBlue,
+                                              amplitude: 4,
+                                              strokeWidth: 1.0,
+                                              child: _buildPanel(
+                                                GeneratorTranslationConstants
+                                                    .lissajous
+                                                    .tr,
+                                                SizedBox(
+                                                  height: 92,
+                                                  child: Lissajous3DWidget(
+                                                    engine:
+                                                        controller
+                                                            .painterEngine,
+                                                    baseColor:
+                                                        AppColor.getAccentColor(),
+                                                    respectReducedMotion: false,
+                                                  ),
+                                                ),
+                                                compact: true,
+                                                helpTooltip:
+                                                    GeneratorTranslationConstants
+                                                        .helpLissajous
+                                                        .tr,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                        ),
+                            ),
+                          );
+                        },
                       ),
                     ),
                   ],
@@ -423,66 +438,99 @@ class NeomGeneratorWebPage extends StatelessWidget {
   Widget _buildPrimaryDashboard(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // With the Oscilloscope living cleanly in the Left Column, the Center
-        // Portal Dial claims the full centerpiece stage (zero wasted space,
-        // zero slide-down on standard desktop viewports).
+        final largeText = MediaQuery.textScalerOf(context).scale(12) > 18;
+        final pinBottomDock = !largeText && constraints.maxHeight >= 600;
+        // Reserve ~215px for the clean bottom dock (Freq/Beat + Octave + Propiarmonía + Session)
+        // so the Center Portal Dial centers prominently in the remaining hero space!
+        final estimatedHeroH = (constraints.maxHeight - 224).clamp(300.0, 660.0);
         final dialSize = min(
           constraints.maxWidth * 0.88,
-          constraints.maxHeight * 0.64,
-        ).clamp(280.0, 520.0);
+          pinBottomDock ? estimatedHeroH * 0.94 : constraints.maxHeight * 0.62,
+        ).clamp(280.0, 560.0);
+
+        final dialWidget = ChamberCenterPortalDial(
+          controller: controller,
+          size: dialSize,
+          dialKey: const ValueKey('chamber-web-dial'),
+          onPlayToggle: () async {
+            final wasPlaying = controller.isPlaying.value;
+            final elapsed = controller.sessionElapsed;
+            await controller.playStopPreview();
+            if (wasPlaying &&
+                !controller.playbackRequested.value &&
+                context.mounted) {
+              await ChamberPostSessionInviteDialog.showIfEligible(
+                context,
+                controller,
+                elapsed: elapsed,
+              );
+            }
+          },
+        );
+
+        final bottomDock = Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildFrequencyDisplays(context),
+            _buildMicWaveform(),
+            const SizedBox(height: 4),
+            _buildFrequencyPainter(),
+            _buildBinauralBeatPainter(),
+            const SizedBox(height: 5),
+            _buildSlidersAndOctaveRow(context),
+            ChamberPropiarmoniaBar(controller: controller, compact: true),
+            const SizedBox(height: 5),
+            Wrap(
+              key: const ValueKey('chamber-web-primary-actions'),
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 10,
+              runSpacing: 4,
+              children: [
+                ChamberPracticeClock(controller: controller, compact: true),
+                ChamberPracticeToolbar(controller: controller, compact: true),
+                _buildCompactStatusPill(),
+              ],
+            ),
+          ],
+        );
+
         return SingleChildScrollView(
           key: const ValueKey('chamber-web-primary-scroll'),
-          padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
-          child: Column(
-            children: [
-              ChamberFeedback(
-                playbackError: controller.playbackError.value,
-                saveError: controller.recordingSaveError.value,
-                onRetrySave: controller.retryPendingRecordings,
-              ),
-              ChamberCenterPortalDial(
-                controller: controller,
-                size: dialSize,
-                dialKey: const ValueKey('chamber-web-dial'),
-                onPlayToggle: () async {
-                  final wasPlaying = controller.isPlaying.value;
-                  final elapsed = controller.sessionElapsed;
-                  await controller.playStopPreview();
-                  if (wasPlaying &&
-                      !controller.playbackRequested.value &&
-                      context.mounted) {
-                    await ChamberPostSessionInviteDialog.showIfEligible(
-                      context,
-                      controller,
-                      elapsed: elapsed,
-                    );
-                  }
-                },
-              ),
-              const SizedBox(height: 8),
-              _buildFrequencyDisplays(context),
-              _buildMicWaveform(),
-              const SizedBox(height: 4),
-              _buildFrequencyPainter(),
-              _buildBinauralBeatPainter(),
-              const SizedBox(height: 6),
-              _buildSlidersAndOctaveRow(context),
-              ChamberPropiarmoniaBar(controller: controller, compact: true),
-              const SizedBox(height: 6),
-              Wrap(
-                key: const ValueKey('chamber-web-primary-actions'),
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 10,
-                runSpacing: 4,
-                children: [
-                  ChamberPracticeClock(controller: controller, compact: true),
-                  ChamberPracticeToolbar(controller: controller, compact: true),
-                  _buildCompactStatusPill(),
-                ],
-              ),
-            ],
-          ),
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+          child: pinBottomDock
+              ? ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: (constraints.maxHeight - 14).clamp(0.0, 2000.0),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      ChamberFeedback(
+                        playbackError: controller.playbackError.value,
+                        saveError: controller.recordingSaveError.value,
+                        onRetrySave: controller.retryPendingRecordings,
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: dialWidget,
+                      ),
+                      bottomDock,
+                    ],
+                  ),
+                )
+              : Column(
+                  children: [
+                    ChamberFeedback(
+                      playbackError: controller.playbackError.value,
+                      saveError: controller.recordingSaveError.value,
+                      onRetrySave: controller.retryPendingRecordings,
+                    ),
+                    dialWidget,
+                    const SizedBox(height: 8),
+                    bottomDock,
+                  ],
+                ),
         );
       },
     );
@@ -716,10 +764,14 @@ class NeomGeneratorWebPage extends StatelessWidget {
   });
 
   /// Compact Oscilloscope card with TIME control & Fullscreen icon inline in header.
-  Widget _buildOscilloscopeCard(BuildContext context, {required double height}) {
+  Widget _buildOscilloscopeCard(
+    BuildContext context, {
+    required double height,
+    bool compactHeader = false,
+  }) {
     final largeText = MediaQuery.textScalerOf(context).scale(12) > 18;
     return Container(
-      padding: const EdgeInsets.fromLTRB(10, 6, 8, 8),
+      padding: const EdgeInsets.fromLTRB(8, 6, 6, 8),
       decoration: BoxDecoration(
         color: Colors.black.withAlpha(80),
         borderRadius: BorderRadius.circular(12),
@@ -738,13 +790,13 @@ class NeomGeneratorWebPage extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white54,
-                    fontSize: 10,
-                    letterSpacing: 1.1,
+                    fontSize: 9.5,
+                    letterSpacing: 0.9,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-              if (!largeText) ...[
+              if (!largeText && !compactHeader) ...[
                 const Icon(Icons.speed, color: Colors.white24, size: 11),
                 SizedBox(
                   width: 58,
@@ -929,9 +981,9 @@ class NeomGeneratorWebPage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(flex: 3, child: freqSlider),
-              const SizedBox(width: 8),
-              SizedBox(width: 176, child: octave),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
+              SizedBox(width: 214, child: octave),
+              const SizedBox(width: 10),
               Expanded(flex: 3, child: beatSlider),
             ],
           );

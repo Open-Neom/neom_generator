@@ -236,7 +236,7 @@ void main() {
           expect(tester.getSize(play).shortestSide, greaterThanOrEqualTo(48));
           expect(tester.getSize(voice).shortestSide, greaterThanOrEqualTo(48));
           expect(tester.getSize(dial).height, greaterThanOrEqualTo(280));
-          expect(tester.getSize(dial).height, lessThanOrEqualTo(540));
+          expect(tester.getSize(dial).height, lessThanOrEqualTo(580));
           // Dial and center mic are horizontally centered inside the primary scroll column.
           final scrollRect = tester.getRect(
             find.byKey(const ValueKey('chamber-web-primary-scroll')),

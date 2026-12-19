@@ -593,7 +593,7 @@ class ChamberOctaveControl extends StatelessWidget {
   Widget _compactSelector(BuildContext context) => InputDecorator(
     decoration: InputDecoration(
       labelText: GeneratorTranslationConstants.octave.tr,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
     ),
     child: DropdownButtonHideUnderline(
@@ -608,11 +608,14 @@ class ChamberOctaveControl extends StatelessWidget {
         selectedItemBuilder: (_) => [
           for (var value = -4; value <= 4; value++)
             ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
+              constraints: const BoxConstraints(minHeight: 40),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
                   '${_label(value)} · ${formatChamberFrequency(effectiveFrequency)} Hz',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13),
                 ),
               ),
             ),
@@ -622,7 +625,7 @@ class ChamberOctaveControl extends StatelessWidget {
             DropdownMenuItem(
               value: value,
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
+                constraints: const BoxConstraints(minHeight: 44),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(_label(value)),
