@@ -176,14 +176,26 @@ class NeomGeneratorController extends SintController
   final RxBool ambientOmmingEnabled = false.obs;
   final RxBool ambientAirEnabled = false.obs;
   final RxBool ambientInstrumentEnabled = false.obs;
+  final RxBool ambientHarmonicEnabled = false.obs;
+  final RxBool ambientPulseEnabled = false.obs;
+  final RxBool ambientSparkleEnabled = false.obs;
   final Rx<NeomMantraVoice> ambientMantra = NeomMantraVoice.om.obs;
   final Rx<NeomAtmosphereType> ambientAtmosphere =
       NeomAtmosphereType.cosmicWind.obs;
   final Rx<NeomInstrumentType> ambientInstrument =
       NeomInstrumentType.tibetanGong.obs;
+  final Rx<NeomHarmonicPadType> ambientHarmonic =
+      NeomHarmonicPadType.tanpura.obs;
+  final Rx<NeomOrganicPulseType> ambientPulse =
+      NeomOrganicPulseType.heartbeat.obs;
+  final Rx<NeomSparkleLayerType> ambientSparkle =
+      NeomSparkleLayerType.caveDrops.obs;
   final RxDouble ambientOmmingMix = 0.55.obs;
   final RxDouble ambientAirMix = 0.35.obs;
   final RxDouble ambientInstrumentMix = 0.50.obs;
+  final RxDouble ambientHarmonicMix = 0.48.obs;
+  final RxDouble ambientPulseMix = 0.44.obs;
+  final RxDouble ambientSparkleMix = 0.42.obs;
 
   // Posición Espacial (Solo visual/guardado por ahora en modo binaural)
   final RxDouble posX = 0.0.obs;
@@ -2770,7 +2782,10 @@ class NeomGeneratorController extends SintController
   bool get hasAnyAmbientSoundLayer =>
       ambientOmmingEnabled.value ||
       ambientAirEnabled.value ||
-      ambientInstrumentEnabled.value;
+      ambientInstrumentEnabled.value ||
+      ambientHarmonicEnabled.value ||
+      ambientPulseEnabled.value ||
+      ambientSparkleEnabled.value;
 
   void toggleAmbientOmming() {
     ambientOmmingEnabled.toggle();
@@ -2790,6 +2805,21 @@ class NeomGeneratorController extends SintController
     }
   }
 
+  void toggleAmbientHarmonic() {
+    ambientHarmonicEnabled.toggle();
+    _syncAmbientSoundscapeLayers();
+  }
+
+  void toggleAmbientPulse() {
+    ambientPulseEnabled.toggle();
+    _syncAmbientSoundscapeLayers();
+  }
+
+  void toggleAmbientSparkle() {
+    ambientSparkleEnabled.toggle();
+    _syncAmbientSoundscapeLayers();
+  }
+
   void setAmbientMantra(NeomMantraVoice mantra) {
     ambientMantra.value = mantra;
     if (mantra != NeomMantraVoice.none) {
@@ -2798,12 +2828,37 @@ class NeomGeneratorController extends SintController
     _syncAmbientSoundscapeLayers();
   }
 
+  void cycleAmbientMantra() {
+    const choices = [
+      NeomMantraVoice.om,
+      NeomMantraVoice.aum,
+      NeomMantraVoice.lam,
+      NeomMantraVoice.vam,
+      NeomMantraVoice.ram,
+      NeomMantraVoice.yam,
+      NeomMantraVoice.ham,
+    ];
+    final idx = choices.indexOf(ambientMantra.value);
+    setAmbientMantra(choices[(idx + 1) % choices.length]);
+  }
+
   void setAmbientAtmosphere(NeomAtmosphereType atmosphere) {
     ambientAtmosphere.value = atmosphere;
     if (atmosphere != NeomAtmosphereType.none) {
       ambientAirEnabled.value = true;
     }
     _syncAmbientSoundscapeLayers();
+  }
+
+  void cycleAmbientAtmosphere() {
+    const choices = [
+      NeomAtmosphereType.cosmicWind,
+      NeomAtmosphereType.softRain,
+      NeomAtmosphereType.oceanBreath,
+      NeomAtmosphereType.deepEther,
+    ];
+    final idx = choices.indexOf(ambientAtmosphere.value);
+    setAmbientAtmosphere(choices[(idx + 1) % choices.length]);
   }
 
   void setAmbientInstrument(NeomInstrumentType instrument) {
@@ -2815,6 +2870,73 @@ class NeomGeneratorController extends SintController
     if (ambientInstrumentEnabled.value && isPlaying.value) {
       _sineEngine.soundscape.triggerInstrument(instrument);
     }
+  }
+
+  void cycleAmbientInstrument() {
+    const choices = [
+      NeomInstrumentType.tibetanGong,
+      NeomInstrumentType.singingBowl,
+      NeomInstrumentType.etherealFlute,
+      NeomInstrumentType.windChimes,
+    ];
+    final idx = choices.indexOf(ambientInstrument.value);
+    setAmbientInstrument(choices[(idx + 1) % choices.length]);
+  }
+
+  void setAmbientHarmonic(NeomHarmonicPadType pad) {
+    ambientHarmonic.value = pad;
+    if (pad != NeomHarmonicPadType.none) {
+      ambientHarmonicEnabled.value = true;
+    }
+    _syncAmbientSoundscapeLayers();
+  }
+
+  void cycleAmbientHarmonic() {
+    const choices = [
+      NeomHarmonicPadType.tanpura,
+      NeomHarmonicPadType.subOctave,
+      NeomHarmonicPadType.etherealChoir,
+      NeomHarmonicPadType.crystalFifth,
+    ];
+    final idx = choices.indexOf(ambientHarmonic.value);
+    setAmbientHarmonic(choices[(idx + 1) % choices.length]);
+  }
+
+  void setAmbientPulse(NeomOrganicPulseType pulse) {
+    ambientPulse.value = pulse;
+    if (pulse != NeomOrganicPulseType.none) {
+      ambientPulseEnabled.value = true;
+    }
+    _syncAmbientSoundscapeLayers();
+  }
+
+  void cycleAmbientPulse() {
+    const choices = [
+      NeomOrganicPulseType.heartbeat,
+      NeomOrganicPulseType.shamanicDrum,
+      NeomOrganicPulseType.breathWave,
+    ];
+    final idx = choices.indexOf(ambientPulse.value);
+    setAmbientPulse(choices[(idx + 1) % choices.length]);
+  }
+
+  void setAmbientSparkle(NeomSparkleLayerType sparkle) {
+    ambientSparkle.value = sparkle;
+    if (sparkle != NeomSparkleLayerType.none) {
+      ambientSparkleEnabled.value = true;
+    }
+    _syncAmbientSoundscapeLayers();
+  }
+
+  void cycleAmbientSparkle() {
+    const choices = [
+      NeomSparkleLayerType.caveDrops,
+      NeomSparkleLayerType.starlight,
+      NeomSparkleLayerType.nightForest,
+      NeomSparkleLayerType.warmFire,
+    ];
+    final idx = choices.indexOf(ambientSparkle.value);
+    setAmbientSparkle(choices[(idx + 1) % choices.length]);
   }
 
   void setAmbientOmmingMix(double mix) {
@@ -2829,6 +2951,21 @@ class NeomGeneratorController extends SintController
 
   void setAmbientInstrumentMix(double mix) {
     ambientInstrumentMix.value = mix.clamp(0.0, 1.0);
+    _syncAmbientSoundscapeLayers();
+  }
+
+  void setAmbientHarmonicMix(double mix) {
+    ambientHarmonicMix.value = mix.clamp(0.0, 1.0);
+    _syncAmbientSoundscapeLayers();
+  }
+
+  void setAmbientPulseMix(double mix) {
+    ambientPulseMix.value = mix.clamp(0.0, 1.0);
+    _syncAmbientSoundscapeLayers();
+  }
+
+  void setAmbientSparkleMix(double mix) {
+    ambientSparkleMix.value = mix.clamp(0.0, 1.0);
     _syncAmbientSoundscapeLayers();
   }
 
@@ -2853,6 +2990,14 @@ class NeomGeneratorController extends SintController
     sc.instrument = ambientInstrument.value;
     sc.instrumentMix =
         ambientInstrumentEnabled.value ? ambientInstrumentMix.value : 0.0;
+    sc.harmonicPad = ambientHarmonic.value;
+    sc.harmonicMix =
+        ambientHarmonicEnabled.value ? ambientHarmonicMix.value : 0.0;
+    sc.organicPulse = ambientPulse.value;
+    sc.pulseMix = ambientPulseEnabled.value ? ambientPulseMix.value : 0.0;
+    sc.sparkleLayer = ambientSparkle.value;
+    sc.sparkleMix =
+        ambientSparkleEnabled.value ? ambientSparkleMix.value : 0.0;
     if (anyActive) {
       unawaited(sc.ensureDefaultAssetsLoaded());
     }

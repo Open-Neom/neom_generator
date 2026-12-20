@@ -10,6 +10,7 @@ import '../neom_generator_controller.dart';
 import '../soundscape/neom_soundscape_visual_registry.dart';
 import 'chamber_center_portal.dart';
 import 'chamber_cinema_view.dart';
+import 'neom_sacred_glyph.dart';
 
 /// Right-column Living Portal Studio for Cámara Neom Web.
 ///
@@ -61,6 +62,7 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final locale = Sint.locale?.languageCode ?? 'es';
     final isEs = locale == 'es';
+    final largeText = MediaQuery.textScalerOf(context).scale(12) > 18;
 
     return Container(
       key: const ValueKey('chamber-web-inline-experiences'),
@@ -97,8 +99,8 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
               ),
               Tooltip(
                 message: isEs
-                    ? 'Modo Cinema inmersivo (sin controles científicos)'
-                    : 'Immersive Cinema mode (no technical chrome)',
+                    ? 'Modo Inmersión · Pantalla completa sin paneles'
+                    : 'Immersion mode · Fullscreen without panels',
                 child: InkWell(
                   key: const ValueKey('chamber-panel-expand-btn'),
                   borderRadius: BorderRadius.circular(12),
@@ -123,15 +125,17 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
                           size: 13,
                           color: Color(0xFF64FFDA),
                         ),
-                        const SizedBox(width: 4),
-                        const Text(
-                          'Cinema',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
+                        if (!largeText) ...[
+                          const SizedBox(width: 4),
+                          Text(
+                            isEs ? 'Inmersión' : 'Immersion',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -466,13 +470,11 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        preset.centerGlyph,
-                        style: TextStyle(
-                          color: selected ? Colors.white : glow,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                        ),
+                      NeomSacredGlyph(
+                        glyph: preset.centerGlyph,
+                        size: 13.5,
+                        color: selected ? Colors.white : glow,
+                        glowColor: glow,
                       ),
                       const SizedBox(width: 4),
                       Flexible(
@@ -507,6 +509,10 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
     final omOn = _readBool(() => controller.ambientOmmingEnabled.value);
     final airOn = _readBool(() => controller.ambientAirEnabled.value);
     final instOn = _readBool(() => controller.ambientInstrumentEnabled.value);
+    final harmOn = _readBool(() => controller.ambientHarmonicEnabled.value);
+    final pulseOn = _readBool(() => controller.ambientPulseEnabled.value);
+    final spkOn = _readBool(() => controller.ambientSparkleEnabled.value);
+
     final mantra = _readEnum(
       () => controller.ambientMantra.value,
       NeomMantraVoice.om,
@@ -519,18 +525,48 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
       () => controller.ambientInstrument.value,
       NeomInstrumentType.tibetanGong,
     );
+    final harm = _readEnum(
+      () => controller.ambientHarmonic.value,
+      NeomHarmonicPadType.tanpura,
+    );
+    final pulse = _readEnum(
+      () => controller.ambientPulse.value,
+      NeomOrganicPulseType.heartbeat,
+    );
+    final sparkle = _readEnum(
+      () => controller.ambientSparkle.value,
+      NeomSparkleLayerType.caveDrops,
+    );
+
     final omMix = _readDouble(() => controller.ambientOmmingMix.value, 0.55);
     final airMix = _readDouble(() => controller.ambientAirMix.value, 0.35);
     final instMix = _readDouble(
       () => controller.ambientInstrumentMix.value,
       0.50,
     );
+    final harmMix = _readDouble(() => controller.ambientHarmonicMix.value, 0.48);
+    final pulseMix = _readDouble(() => controller.ambientPulseMix.value, 0.44);
+    final spkMix = _readDouble(() => controller.ambientSparkleMix.value, 0.42);
 
     final sliderTheme = SliderTheme.of(context).copyWith(
       trackHeight: 2.2,
       thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4.5),
       overlayShape: const RoundSliderOverlayShape(overlayRadius: 9),
     );
+
+    Widget cycleBtn({
+      required Color color,
+      required String tooltip,
+      required VoidCallback onPressed,
+    }) {
+      return IconButton(
+        constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+        padding: EdgeInsets.zero,
+        tooltip: tooltip,
+        icon: Icon(Icons.sync_rounded, size: 12.5, color: color),
+        onPressed: onPressed,
+      );
+    }
 
     Widget layerCard({
       required Key key,
@@ -541,11 +577,12 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
       required double mix,
       required VoidCallback onToggle,
       required ValueChanged<double> onMix,
+      VoidCallback? onCycle,
       Widget? trailing,
     }) {
       return Container(
-        margin: const EdgeInsets.only(bottom: 5),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        margin: const EdgeInsets.only(bottom: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
         decoration: BoxDecoration(
           color: active
               ? color.withValues(alpha: 0.12)
@@ -571,10 +608,10 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
                       children: [
                         Icon(
                           icon,
-                          size: 13.5,
+                          size: 13,
                           color: active ? color : Colors.white54,
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 5),
                         Expanded(
                           child: Text(
                             label,
@@ -582,7 +619,7 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: active ? Colors.white : Colors.white60,
-                              fontSize: 11,
+                              fontSize: 10.5,
                               fontWeight:
                                   active ? FontWeight.w700 : FontWeight.w500,
                             ),
@@ -592,14 +629,20 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (active && onCycle != null)
+                  cycleBtn(
+                    color: color.withValues(alpha: 0.9),
+                    tooltip: isEs ? 'Cambiar timbre' : 'Switch voice',
+                    onPressed: onCycle,
+                  ),
                 ?trailing,
-                const SizedBox(width: 4),
+                const SizedBox(width: 3),
                 InkWell(
                   borderRadius: BorderRadius.circular(10),
                   onTap: onToggle,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
+                      horizontal: 6,
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
@@ -612,7 +655,7 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
                       active ? 'ON' : 'OFF',
                       style: TextStyle(
                         color: active ? color : Colors.white38,
-                        fontSize: 9.5,
+                        fontSize: 9,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -622,7 +665,7 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
             ),
             if (active)
               SizedBox(
-                height: 22,
+                height: 20,
                 child: SliderTheme(
                   data: sliderTheme.copyWith(
                     activeTrackColor: color,
@@ -654,6 +697,7 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
           mix: omMix,
           onToggle: () => _safeCall(controller.toggleAmbientOmming),
           onMix: (v) => _safeCall(() => controller.setAmbientOmmingMix(v)),
+          onCycle: () => _safeCall(controller.cycleAmbientMantra),
         ),
         layerCard(
           key: const ValueKey('chamber-layer-air'),
@@ -664,6 +708,7 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
           mix: airMix,
           onToggle: () => _safeCall(controller.toggleAmbientAir),
           onMix: (v) => _safeCall(() => controller.setAmbientAirMix(v)),
+          onCycle: () => _safeCall(controller.cycleAmbientAtmosphere),
         ),
         layerCard(
           key: const ValueKey('chamber-layer-instrument'),
@@ -676,17 +721,55 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
           mix: instMix,
           onToggle: () => _safeCall(controller.toggleAmbientInstrument),
           onMix: (v) => _safeCall(() => controller.setAmbientInstrumentMix(v)),
+          onCycle: () => _safeCall(controller.cycleAmbientInstrument),
           trailing: IconButton(
-            constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+            constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
             padding: EdgeInsets.zero,
             tooltip: isEs ? 'Sonar ahora' : 'Strike now',
             icon: const Icon(
               Icons.notifications_active_rounded,
-              size: 13.5,
+              size: 13,
               color: Color(0xFFFFB74D),
             ),
             onPressed: () => _safeCall(controller.strikeAmbientInstrument),
           ),
+        ),
+        layerCard(
+          key: const ValueKey('chamber-layer-harmonic'),
+          icon: Icons.graphic_eq_rounded,
+          label: harmOn
+              ? harm.label(locale)
+              : (isEs ? 'Armónicos' : 'Harmonics'),
+          active: harmOn,
+          color: const Color(0xFF64B5F6),
+          mix: harmMix,
+          onToggle: () => _safeCall(controller.toggleAmbientHarmonic),
+          onMix: (v) => _safeCall(() => controller.setAmbientHarmonicMix(v)),
+          onCycle: () => _safeCall(controller.cycleAmbientHarmonic),
+        ),
+        layerCard(
+          key: const ValueKey('chamber-layer-pulse'),
+          icon: Icons.favorite_border_rounded,
+          label: pulseOn ? pulse.label(locale) : (isEs ? 'Pulso' : 'Pulse'),
+          active: pulseOn,
+          color: const Color(0xFFFF8A80),
+          mix: pulseMix,
+          onToggle: () => _safeCall(controller.toggleAmbientPulse),
+          onMix: (v) => _safeCall(() => controller.setAmbientPulseMix(v)),
+          onCycle: () => _safeCall(controller.cycleAmbientPulse),
+        ),
+        layerCard(
+          key: const ValueKey('chamber-layer-sparkle'),
+          icon: Icons.auto_awesome_rounded,
+          label: spkOn
+              ? sparkle.label(locale)
+              : (isEs ? 'Natura & Brillo' : 'Nature & Sparkle'),
+          active: spkOn,
+          color: const Color(0xFF69F0AE),
+          mix: spkMix,
+          onToggle: () => _safeCall(controller.toggleAmbientSparkle),
+          onMix: (v) => _safeCall(() => controller.setAmbientSparkleMix(v)),
+          onCycle: () => _safeCall(controller.cycleAmbientSparkle),
         ),
       ],
     );

@@ -271,7 +271,7 @@ class ChamberExperiencesSpotlight extends StatelessWidget {
       ),
       (
         icon: Icons.fullscreen_rounded,
-        label: 'Cinema ⛶',
+        label: isEs ? 'Inmersión ⛶' : 'Immersion ⛶',
         color: Colors.amberAccent,
         onTap: () => setCinemaModeSafe(controller, true),
       ),

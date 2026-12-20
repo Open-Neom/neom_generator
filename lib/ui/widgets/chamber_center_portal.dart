@@ -15,6 +15,7 @@ import '../soundscape/neom_mandala_vortex_painter.dart';
 import '../soundscape/neom_soundscape_visual_registry.dart';
 import 'chamber_controls.dart';
 import 'chamber_settings_sheet.dart';
+import 'neom_sacred_glyph.dart';
 import 'visual_animation.dart';
 
 /// Safe readers for lightweight controller fakes used in layout widget tests.
@@ -163,9 +164,7 @@ class _ChamberCenterPortalDialState extends State<ChamberCenterPortalDial> {
       );
 
       final activeLabel = mode != null
-          ? (customSymbol
-                ? '${preset.centerGlyph} ${mode.label(locale)}'
-                : mode.label(locale))
+          ? mode.label(locale)
           : (isEs ? 'ॐ Cibernético' : 'ॐ Cybernetic');
 
       return SizedBox(
@@ -361,12 +360,22 @@ class _ChamberCenterPortalDialState extends State<ChamberCenterPortalDial> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          mode?.icon ?? Icons.hub_rounded,
-                          size: 12.5,
-                          color: isLiving ? glow : AppColor.bondiBlue,
-                        ),
-                        const SizedBox(width: 5),
+                        if (mode != null && customSymbol) ...[
+                          NeomSacredGlyph(
+                            glyph: preset.centerGlyph,
+                            size: 13.5,
+                            color: glow,
+                            glowColor: glow,
+                          ),
+                          const SizedBox(width: 5),
+                        ] else ...[
+                          Icon(
+                            mode?.icon ?? Icons.hub_rounded,
+                            size: 12.5,
+                            color: isLiving ? glow : AppColor.bondiBlue,
+                          ),
+                          const SizedBox(width: 5),
+                        ],
                         Text(
                           activeLabel,
                           style: const TextStyle(

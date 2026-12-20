@@ -105,6 +105,65 @@ enum NeomInstrumentType {
   };
 }
 
+/// Selectable harmonic drone/pad layer locked dynamically to the root frequency.
+enum NeomHarmonicPadType {
+  none,
+  tanpura,
+  subOctave,
+  etherealChoir,
+  crystalFifth;
+
+  String label(String lang) => switch (this) {
+    NeomHarmonicPadType.none => lang == 'es' ? 'Sin armónicos' : 'No harmonics',
+    NeomHarmonicPadType.tanpura => 'Tanpura 3:2',
+    NeomHarmonicPadType.subOctave =>
+      lang == 'es' ? 'Sub-Octava' : 'Sub-Octave',
+    NeomHarmonicPadType.etherealChoir =>
+      lang == 'es' ? 'Coro Etéreo' : 'Ethereal Pad',
+    NeomHarmonicPadType.crystalFifth =>
+      lang == 'es' ? 'Cristal Armónico' : 'Crystal Halo',
+  };
+}
+
+/// Organic grounding rhythm / somatic pulse layer.
+enum NeomOrganicPulseType {
+  none,
+  heartbeat,
+  shamanicDrum,
+  breathWave;
+
+  String label(String lang) => switch (this) {
+    NeomOrganicPulseType.none => lang == 'es' ? 'Sin pulso' : 'No pulse',
+    NeomOrganicPulseType.heartbeat =>
+      lang == 'es' ? 'Latido 60 BPM' : '60 BPM Heartbeat',
+    NeomOrganicPulseType.shamanicDrum =>
+      lang == 'es' ? 'Tambor Chamánico' : 'Shamanic Drum',
+    NeomOrganicPulseType.breathWave =>
+      lang == 'es' ? 'Ola Respiratoria' : 'Breath Wave',
+  };
+}
+
+/// Spatial acoustic & nature micro-accent layer.
+enum NeomSparkleLayerType {
+  none,
+  caveDrops,
+  starlight,
+  nightForest,
+  warmFire;
+
+  String label(String lang) => switch (this) {
+    NeomSparkleLayerType.none => lang == 'es' ? 'Sin textura' : 'No texture',
+    NeomSparkleLayerType.caveDrops =>
+      lang == 'es' ? 'Gotas de Cueva' : 'Cave Drops',
+    NeomSparkleLayerType.starlight =>
+      lang == 'es' ? 'Brillo Estelar' : 'Starlight',
+    NeomSparkleLayerType.nightForest =>
+      lang == 'es' ? 'Bosque Nocturno' : 'Night Forest',
+    NeomSparkleLayerType.warmFire =>
+      lang == 'es' ? 'Hoguera Suave' : 'Warm Hearth',
+  };
+}
+
 /// Immutable telemetry snapshot pushed to UI painters (e.g. Mandala Vortex)
 /// so visuals breathe with the Omming chant and ripple on every Gong / Flute hit.
 class NeomSoundscapeSnapshot {
@@ -433,6 +492,9 @@ class NeomSoundscapeEngine {
   double ommingMix = 0.62;
   double airMix = 0.35;
   double instrumentMix = 0.55;
+  double harmonicMix = 0.0;
+  double pulseMix = 0.0;
+  double sparkleMix = 0.0;
   double loopMix = 0.85;
 
   // ─── User Voice / Sound Looper Tracks (up to 4 simultaneous layers) ───
@@ -568,10 +630,16 @@ class NeomSoundscapeEngine {
       ..ommingMix = ommingMix
       ..airMix = airMix
       ..instrumentMix = instrumentMix
+      ..harmonicMix = harmonicMix
+      ..pulseMix = pulseMix
+      ..sparkleMix = sparkleMix
       ..loopMix = loopMix
       ..mantra = mantra
       ..atmosphere = atmosphere
       ..instrument = instrument
+      ..harmonicPad = harmonicPad
+      ..organicPulse = organicPulse
+      ..sparkleLayer = sparkleLayer
       ..ommingCycleSeconds = ommingCycleSeconds
       ..instrumentIntervalSeconds = instrumentIntervalSeconds;
 
@@ -587,6 +655,9 @@ class NeomSoundscapeEngine {
   NeomMantraVoice mantra = NeomMantraVoice.om;
   NeomAtmosphereType atmosphere = NeomAtmosphereType.cosmicWind;
   NeomInstrumentType instrument = NeomInstrumentType.tibetanGong;
+  NeomHarmonicPadType harmonicPad = NeomHarmonicPadType.none;
+  NeomOrganicPulseType organicPulse = NeomOrganicPulseType.none;
+  NeomSparkleLayerType sparkleLayer = NeomSparkleLayerType.none;
 
   /// Full breath cycle duration for Omming (chant + quiet breath pause).
   double ommingCycleSeconds = 10.5;
@@ -644,7 +715,34 @@ class NeomSoundscapeEngine {
   // ─── Real-Time Synthesis State (pre-allocated, zero GC in hot loop) ───
   double _droneSubPhase = 0.0;
   double _droneFifthPhase = 0.0;
+  double _droneOctavePhase = 0.0;
+  double _droneDetunePhase = 0.0;
   double _droneShimmerLfo = 0.0;
+
+  // Organic pulse layer state (heartbeat / shamanic drum / breath wave)
+  double _pulseTime = 0.0;
+  double _pulseOsc1 = 0.0;
+  double _pulseOsc2 = 0.0;
+  int _pulseBeatIndex = 0;
+  double _pulseBreathLpL = 0.0;
+  double _pulseBreathLpR = 0.0;
+
+  // Spatial sparkle / nature accent state (cave drops / starlight / night forest / hearth)
+  double _sparkleTimer = 1.2;
+  double _sparkleEnv = 0.0;
+  double _sparklePhase1 = 0.0;
+  double _sparklePhase2 = 0.0;
+  double _sparkleHz = 880.0;
+  double _sparklePan = 0.0;
+  double _sparkleAge = 0.0;
+  double _cricketPhaseA = 0.0;
+  double _cricketPhaseB = 0.0;
+  double _cricketModA = 0.0;
+  double _cricketModB = 0.0;
+  double _fireRumbleL = 0.0;
+  double _fireRumbleR = 0.0;
+  double _crackleEnv = 0.0;
+  double _cracklePan = 0.0;
 
   // Omming choir oscillators & formant filters
   double _omCyclePhase = 0.0; // 0..1 across full breath cycle
@@ -771,7 +869,27 @@ class NeomSoundscapeEngine {
   void reset() {
     _droneSubPhase = 0.0;
     _droneFifthPhase = 0.0;
+    _droneOctavePhase = 0.0;
+    _droneDetunePhase = 0.0;
     _droneShimmerLfo = 0.0;
+    _pulseTime = 0.0;
+    _pulseOsc1 = 0.0;
+    _pulseOsc2 = 0.0;
+    _pulseBeatIndex = 0;
+    _pulseBreathLpL = 0.0;
+    _pulseBreathLpR = 0.0;
+    _sparkleTimer = 1.2;
+    _sparkleEnv = 0.0;
+    _sparklePhase1 = 0.0;
+    _sparklePhase2 = 0.0;
+    _sparkleAge = 0.0;
+    _cricketPhaseA = 0.0;
+    _cricketPhaseB = 0.0;
+    _cricketModA = 0.0;
+    _cricketModB = 0.0;
+    _fireRumbleL = 0.0;
+    _fireRumbleR = 0.0;
+    _crackleEnv = 0.0;
     _omCyclePhase = 0.0;
     _omPhaseL = 0.0;
     _omPhaseC = 0.0;
@@ -855,29 +973,85 @@ class NeomSoundscapeEngine {
         carrierHz.isFinite ? carrierHz.clamp(40.0, 2000.0) : 136.1;
 
     // ═══════════════════════════════════════════════════════════
-    // 1. WARM HARMONIC DRONE PAD (sub-octave + fifth tanpura glow)
+    // 1. WARM HARMONIC DRONE / SELECTABLE HARMONIC PAD
     // ═══════════════════════════════════════════════════════════
     double padL = 0.0;
     double padR = 0.0;
     final safeDroneMix = droneMix.clamp(0.0, 1.0);
     final safeWarmth = droneWarmth.clamp(0.0, 1.0);
-    if (safeDroneMix > 0.001 && safeWarmth > 0.001) {
-      final subHz = foldToRegister(safeCarrier * 0.5, 55.0, 140.0);
+    final safeHarmMix = harmonicMix.clamp(0.0, 1.0);
+    final useCustomHarmonic =
+        harmonicPad != NeomHarmonicPadType.none && safeHarmMix > 0.001;
+    if (useCustomHarmonic || (safeDroneMix > 0.001 && safeWarmth > 0.001)) {
+      final subHz = foldToRegister(safeCarrier * 0.5, 52.0, 140.0);
       final fifthHz = foldToRegister(safeCarrier * 1.5, 160.0, 480.0);
+      final octHz = foldToRegister(safeCarrier, 110.0, 440.0);
       _droneSubPhase += twoPi * subHz * dt;
       _droneFifthPhase += twoPi * fifthHz * dt;
-      _droneShimmerLfo += twoPi * 0.12 * dt;
+      _droneOctavePhase += twoPi * octHz * dt;
+      _droneDetunePhase += twoPi * (octHz + 0.42) * dt;
+      _droneShimmerLfo += twoPi * 0.11 * dt;
       if (_droneSubPhase >= twoPi) _droneSubPhase -= twoPi;
       if (_droneFifthPhase >= twoPi) _droneFifthPhase -= twoPi;
+      if (_droneOctavePhase >= twoPi) _droneOctavePhase -= twoPi;
+      if (_droneDetunePhase >= twoPi) _droneDetunePhase -= twoPi;
       if (_droneShimmerLfo >= twoPi) _droneShimmerLfo -= twoPi;
 
       final shimmerL = 0.5 + 0.5 * sin(_droneShimmerLfo);
       final shimmerR = 0.5 + 0.5 * cos(_droneShimmerLfo);
-      final subWave = sin(_droneSubPhase) * 0.42;
-      final fifthWave = sin(_droneFifthPhase) * 0.16;
-      final padGain = safeDroneMix * safeWarmth * 0.55;
-      padL = (subWave + fifthWave * (0.65 + 0.35 * shimmerL)) * padGain;
-      padR = (subWave + fifthWave * (0.65 + 0.35 * shimmerR)) * padGain;
+
+      if (safeDroneMix > 0.001 && safeWarmth > 0.001) {
+        final subWave = sin(_droneSubPhase) * 0.42;
+        final fifthWave = sin(_droneFifthPhase) * 0.16;
+        final padGain = safeDroneMix * safeWarmth * 0.55;
+        padL += (subWave + fifthWave * (0.65 + 0.35 * shimmerL)) * padGain;
+        padR += (subWave + fifthWave * (0.65 + 0.35 * shimmerR)) * padGain;
+      }
+
+      if (useCustomHarmonic) {
+        double hL = 0.0;
+        double hR = 0.0;
+        switch (harmonicPad) {
+          case NeomHarmonicPadType.tanpura:
+            final sub = sin(_droneSubPhase) * 0.44;
+            final fifth =
+                (sin(_droneFifthPhase) + 0.25 * sin(2.0 * _droneFifthPhase)) *
+                0.24;
+            final root = sin(_droneOctavePhase) * 0.16;
+            hL = sub + root * 0.8 + fifth * (0.6 + 0.4 * shimmerL);
+            hR = sub + root * 0.8 + fifth * (0.6 + 0.4 * shimmerR);
+            break;
+          case NeomHarmonicPadType.subOctave:
+            final swell = 0.72 + 0.28 * shimmerL;
+            final deep =
+                sin(_droneSubPhase) * 0.58 + sin(_droneOctavePhase) * 0.16;
+            hL = deep * swell;
+            hR = deep * (0.72 + 0.28 * shimmerR);
+            break;
+          case NeomHarmonicPadType.etherealChoir:
+            final choirL =
+                sin(_droneOctavePhase) * 0.32 +
+                sin(_droneFifthPhase) * 0.28 * (0.65 + 0.35 * shimmerL) +
+                sin(2.0 * _droneOctavePhase) * 0.14;
+            final choirR =
+                sin(_droneDetunePhase) * 0.32 +
+                sin(_droneFifthPhase) * 0.28 * (0.65 + 0.35 * shimmerR) +
+                sin(2.0 * _droneDetunePhase) * 0.14;
+            hL = choirL;
+            hR = choirR;
+            break;
+          case NeomHarmonicPadType.crystalFifth:
+            final hi1 = sin(2.0 * _droneOctavePhase) * 0.26;
+            final hi2 = sin(2.0 * _droneFifthPhase) * 0.20;
+            hL = hi1 * (0.55 + 0.45 * shimmerL) + hi2 * (0.55 + 0.45 * shimmerR);
+            hR = hi1 * (0.55 + 0.45 * shimmerR) + hi2 * (0.55 + 0.45 * shimmerL);
+            break;
+          case NeomHarmonicPadType.none:
+            break;
+        }
+        padL += hL * safeHarmMix * 0.46;
+        padR += hR * safeHarmMix * 0.46;
+      }
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -1173,10 +1347,224 @@ class NeomSoundscapeEngine {
     }
 
     // ═══════════════════════════════════════════════════════════
+    // 5B. ORGANIC SOMATIC PULSE (Heartbeat / Shamanic Drum / Breath Wave)
+    // ═══════════════════════════════════════════════════════════
+    double pulseL = 0.0;
+    double pulseR = 0.0;
+    double pulseWetL = 0.0;
+    double pulseWetR = 0.0;
+    final safePulseMix = pulseMix.clamp(0.0, 1.0);
+    if (organicPulse != NeomOrganicPulseType.none && safePulseMix > 0.001) {
+      _pulseTime += dt;
+      switch (organicPulse) {
+        case NeomOrganicPulseType.heartbeat:
+          if (_pulseTime >= 1.0) {
+            _pulseTime -= 1.0;
+            _pulseOsc1 = 0.0;
+            _pulseOsc2 = 0.0;
+          }
+          double hb = 0.0;
+          if (_pulseTime < 0.17) {
+            final t = _pulseTime;
+            final f = 74.0 - 26.0 * (t / 0.17);
+            _pulseOsc1 += twoPi * f * dt;
+            final att = (t / 0.014).clamp(0.0, 1.0);
+            hb = sin(_pulseOsc1) * att * exp(-t * 20.0) * 0.92;
+          } else if (_pulseTime >= 0.27 && _pulseTime < 0.43) {
+            final t = _pulseTime - 0.27;
+            final f = 86.0 - 28.0 * (t / 0.16);
+            _pulseOsc2 += twoPi * f * dt;
+            final att = (t / 0.012).clamp(0.0, 1.0);
+            hb = sin(_pulseOsc2) * att * exp(-t * 24.0) * 0.66;
+          }
+          pulseL = hb * safePulseMix * 0.58;
+          pulseR = hb * safePulseMix * 0.58;
+          break;
+
+        case NeomOrganicPulseType.shamanicDrum:
+          const cycle = 0.42; // ~2.38 Hz grounded meditative cadence
+          if (_pulseTime >= cycle) {
+            _pulseTime -= cycle;
+            _pulseBeatIndex = (_pulseBeatIndex + 1) & 3;
+            _pulseOsc1 = 0.0;
+            _pulseOsc2 = 0.0;
+          }
+          final t = _pulseTime;
+          final accent = _pulseBeatIndex == 0 ? 1.0 : 0.72;
+          final drumBase = foldToRegister(safeCarrier * 0.5, 58.0, 86.0);
+          final pitch = drumBase * (1.0 + 0.65 * exp(-t * 36.0));
+          _pulseOsc1 += twoPi * pitch * dt;
+          _pulseOsc2 += twoPi * (pitch * 1.58) * dt;
+          final att = (t / 0.008).clamp(0.0, 1.0);
+          final body =
+              (sin(_pulseOsc1) * 0.85 + sin(_pulseOsc2) * 0.24) *
+              att *
+              exp(-t * 8.2) *
+              accent;
+          final pan = _pulseBeatIndex.isEven ? -0.16 : 0.16;
+          final g = body * safePulseMix * 0.54;
+          pulseL = g * (0.5 - pan * 0.5);
+          pulseR = g * (0.5 + pan * 0.5);
+          pulseWetL = pulseL * 0.42;
+          pulseWetR = pulseR * 0.42;
+          break;
+
+        case NeomOrganicPulseType.breathWave:
+          const breathCycle = 10.9; // 5.5 BPM slow coherent breathing
+          if (_pulseTime >= breathCycle) _pulseTime -= breathCycle;
+          final phase = _pulseTime / breathCycle;
+          // 0..0.42 inhale swell, 0.42..1.0 gentle exhale release
+          final env = phase < 0.42
+              ? sin((phase / 0.42) * pi * 0.5)
+              : cos(((phase - 0.42) / 0.58) * pi * 0.5);
+          final softEnv = env * env;
+          final wL = _nextPinkNoise();
+          final wR = _nextPinkNoise();
+          _pulseBreathLpL = _pulseBreathLpL * 0.94 + wL * 0.06;
+          _pulseBreathLpR = _pulseBreathLpR * 0.94 + wR * 0.06;
+          pulseL = _pulseBreathLpL * softEnv * safePulseMix * 2.2;
+          pulseR = _pulseBreathLpR * softEnv * safePulseMix * 2.2;
+          break;
+
+        case NeomOrganicPulseType.none:
+          break;
+      }
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // 5C. SPATIAL NATURE & SPARKLE ACCENTS
+    //     (Cave Drops / Starlight / Night Forest / Warm Hearth)
+    // ═══════════════════════════════════════════════════════════
+    double spkL = 0.0;
+    double spkR = 0.0;
+    double spkWetL = 0.0;
+    double spkWetR = 0.0;
+    final safeSparkleMix = sparkleMix.clamp(0.0, 1.0);
+    if (sparkleLayer != NeomSparkleLayerType.none && safeSparkleMix > 0.001) {
+      switch (sparkleLayer) {
+        case NeomSparkleLayerType.caveDrops:
+          _sparkleTimer -= dt;
+          if (_sparkleTimer <= 0.0) {
+            final r = _nextWhiteNoise();
+            _sparkleTimer = 1.6 + (r.abs() * 2.4);
+            final ratio =
+                _pentatonicRatios[(_rngState >> 4) % _pentatonicRatios.length];
+            _sparkleHz = foldToRegister(safeCarrier * 2.0, 460.0, 920.0) * ratio;
+            _sparklePan = (_nextWhiteNoise() * 0.78).clamp(-0.85, 0.85);
+            _sparklePhase1 = 0.0;
+            _sparkleAge = 0.0;
+            _sparkleEnv = 0.75;
+          }
+          if (_sparkleEnv > 0.0008) {
+            _sparkleAge += dt;
+            // Characteristic upward resonant bubble/droplet pitch chirp
+            final chirpHz = _sparkleHz * (1.0 + 0.24 * (1.0 - exp(-_sparkleAge * 28.0)));
+            _sparklePhase1 += twoPi * chirpHz * dt;
+            final att = (_sparkleAge / 0.005).clamp(0.0, 1.0);
+            final s = sin(_sparklePhase1) * _sparkleEnv * att;
+            _sparkleEnv *= 0.99935;
+            final g = s * safeSparkleMix * 0.42;
+            spkL = g * (0.5 - 0.45 * _sparklePan);
+            spkR = g * (0.5 + 0.45 * _sparklePan);
+            spkWetL = spkL * 0.85;
+            spkWetR = spkR * 0.85;
+          }
+          break;
+
+        case NeomSparkleLayerType.starlight:
+          _sparkleTimer -= dt;
+          if (_sparkleTimer <= 0.0) {
+            final r = _nextWhiteNoise();
+            _sparkleTimer = 2.0 + (r.abs() * 2.6);
+            final ratio =
+                _pentatonicRatios[(_rngState >> 6) % _pentatonicRatios.length];
+            _sparkleHz =
+                foldToRegister(safeCarrier * 4.0, 680.0, 1480.0) * ratio;
+            _sparklePan = (_nextWhiteNoise() * 0.85).clamp(-0.9, 0.9);
+            _sparklePhase1 = 0.0;
+            _sparklePhase2 = 0.0;
+            _sparkleAge = 0.0;
+            _sparkleEnv = 0.65;
+          }
+          if (_sparkleEnv > 0.0005) {
+            _sparkleAge += dt;
+            _sparklePhase1 += twoPi * _sparkleHz * dt;
+            _sparklePhase2 += twoPi * (_sparkleHz * 1.5) * dt;
+            final att = (_sparkleAge / 0.035).clamp(0.0, 1.0);
+            final shimmer = 0.78 + 0.22 * sin(twoPi * 6.5 * _sparkleAge);
+            final s =
+                (sin(_sparklePhase1) * 0.75 + sin(_sparklePhase2) * 0.25) *
+                _sparkleEnv *
+                att *
+                shimmer;
+            _sparkleEnv *= 0.99993;
+            final g = s * safeSparkleMix * 0.34;
+            spkL = g * (0.5 - 0.45 * _sparklePan);
+            spkR = g * (0.5 + 0.45 * _sparklePan);
+            spkWetL = spkL * 0.78;
+            spkWetR = spkR * 0.78;
+          }
+          break;
+
+        case NeomSparkleLayerType.nightForest:
+          _cricketPhaseA += twoPi * 3850.0 * dt;
+          _cricketPhaseB += twoPi * 4280.0 * dt;
+          _cricketModA += twoPi * 1.18 * dt;
+          _cricketModB += twoPi * 0.87 * dt;
+          if (_cricketPhaseA >= twoPi) _cricketPhaseA -= twoPi;
+          if (_cricketPhaseB >= twoPi) _cricketPhaseB -= twoPi;
+          if (_cricketModA >= twoPi) _cricketModA -= twoPi;
+          if (_cricketModB >= twoPi) _cricketModB -= twoPi;
+          final gateA = max(0.0, sin(_cricketModA));
+          final gateB = max(0.0, sin(_cricketModB));
+          final trillA =
+              pow(gateA, 4.0) * (0.5 + 0.5 * sin(_cricketModA * 18.0));
+          final trillB =
+              pow(gateB, 4.0) * (0.5 + 0.5 * sin(_cricketModB * 16.0));
+          final cA = sin(_cricketPhaseA) * trillA * 0.085;
+          final cB = sin(_cricketPhaseB) * trillB * 0.075;
+          final nightAir = _nextPinkNoise() * 0.08;
+          spkL = (cA * 0.8 + cB * 0.25 + nightAir) * safeSparkleMix * 0.72;
+          spkR = (cA * 0.25 + cB * 0.8 + nightAir) * safeSparkleMix * 0.72;
+          spkWetL = spkL * 0.25;
+          spkWetR = spkR * 0.25;
+          break;
+
+        case NeomSparkleLayerType.warmFire:
+          final nL = _nextWhiteNoise();
+          final nR = _nextWhiteNoise();
+          _fireRumbleL = (_fireRumbleL + nL * 0.032).clamp(-1.0, 1.0) * 0.991;
+          _fireRumbleR = (_fireRumbleR + nR * 0.032).clamp(-1.0, 1.0) * 0.991;
+          // Gentle sporadic hearth ember crackles
+          if (_crackleEnv < 0.005 && (_rngState & 0x0FFF) == 13) {
+            _crackleEnv = 0.22 + ((_rngState >> 12) & 0xFF) / 720.0;
+            _cracklePan = (_nextWhiteNoise() * 0.7).clamp(-0.75, 0.75);
+          }
+          double crk = 0.0;
+          if (_crackleEnv > 0.002) {
+            crk = _nextWhiteNoise() * _crackleEnv;
+            _crackleEnv *= 0.972;
+          }
+          spkL = (_fireRumbleL * 0.52 + crk * (0.5 - 0.4 * _cracklePan)) *
+              safeSparkleMix *
+              0.78;
+          spkR = (_fireRumbleR * 0.52 + crk * (0.5 + 0.4 * _cracklePan)) *
+              safeSparkleMix *
+              0.78;
+          break;
+
+        case NeomSparkleLayerType.none:
+          break;
+      }
+    }
+
+    // ═══════════════════════════════════════════════════════════
     // 6. GENTLE STEREO TEMPLE SPACE DIFFUSION (Omming + Instruments + Loops)
     // ═══════════════════════════════════════════════════════════
-    final wetSendL = omL * 0.42 + instL * 0.55 + loopWetL;
-    final wetSendR = omR * 0.42 + instR * 0.55 + loopWetR;
+    final wetSendL =
+        omL * 0.42 + instL * 0.55 + loopWetL + pulseWetL + spkWetL;
+    final wetSendR =
+        omR * 0.42 + instR * 0.55 + loopWetR + pulseWetR + spkWetR;
 
     final delayedL = _delayBufL[_delayIdxL];
     final delayedR = _delayBufR[_delayIdxR];
@@ -1190,8 +1578,10 @@ class NeomSoundscapeEngine {
     _delayIdxL = (_delayIdxL + 1) % _delayLenL;
     _delayIdxR = (_delayIdxR + 1) % _delayLenR;
 
-    final outL = padL + omL + airL + instL + loopL + _delayLpL * 0.32;
-    final outR = padR + omR + airR + instR + loopR + _delayLpR * 0.32;
+    final outL =
+        padL + omL + airL + instL + loopL + pulseL + spkL + _delayLpL * 0.32;
+    final outR =
+        padR + omR + airR + instR + loopR + pulseR + spkR + _delayLpR * 0.32;
     return (outL, outR);
   }
 

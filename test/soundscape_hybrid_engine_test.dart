@@ -449,6 +449,81 @@ void main() {
       );
       expect(result, isNull);
     });
+
+    test('harmonic pad, organic pulse, and nature/sparkle layers synthesize finite audio and survive offline clone', () {
+      final sc = NeomSoundscapeEngine()
+        ..enabled = true
+        ..droneMix = 0.0
+        ..droneWarmth = 0.0
+        ..ommingMix = 0.0
+        ..airMix = 0.0
+        ..instrumentMix = 0.0;
+
+      for (final pad in NeomHarmonicPadType.values.where((v) => v != NeomHarmonicPadType.none)) {
+        sc.reset();
+        sc.harmonicPad = pad;
+        sc.harmonicMix = 0.6;
+        sc.pulseMix = 0.0;
+        sc.sparkleMix = 0.0;
+        double peak = 0;
+        for (int i = 0; i < 4410; i++) {
+          final (l, r) = sc.renderSample(carrierHz: 221.23, sampleRate: 44100);
+          expect(l.isFinite && r.isFinite, isTrue);
+          peak = max(peak, max(l.abs(), r.abs()));
+        }
+        expect(peak, greaterThan(0.05), reason: 'Pad $pad should emit audio');
+      }
+
+      for (final pulse in NeomOrganicPulseType.values.where((v) => v != NeomOrganicPulseType.none)) {
+        sc.reset();
+        sc.harmonicMix = 0.0;
+        sc.organicPulse = pulse;
+        sc.pulseMix = 0.7;
+        sc.sparkleMix = 0.0;
+        final frames = pulse == NeomOrganicPulseType.breathWave ? 132300 : 22050;
+        double peak = 0;
+        for (int i = 0; i < frames; i++) {
+          final (l, r) = sc.renderSample(carrierHz: 136.1, sampleRate: 44100);
+          expect(l.isFinite && r.isFinite, isTrue);
+          peak = max(peak, max(l.abs(), r.abs()));
+        }
+        expect(peak, greaterThan(0.02), reason: 'Pulse $pulse should emit audio');
+      }
+
+      for (final spk in NeomSparkleLayerType.values.where((v) => v != NeomSparkleLayerType.none)) {
+        sc.reset();
+        sc.harmonicMix = 0.0;
+        sc.pulseMix = 0.0;
+        sc.sparkleLayer = spk;
+        sc.sparkleMix = 0.7;
+        double peak = 0;
+        for (int i = 0; i < 88200; i++) {
+          final (l, r) = sc.renderSample(carrierHz: 432.0, sampleRate: 44100);
+          expect(l.isFinite && r.isFinite, isTrue);
+          peak = max(peak, max(l.abs(), r.abs()));
+        }
+        expect(peak, greaterThan(0.01), reason: 'Sparkle $spk should emit audio');
+      }
+
+      // Verify cloneForOfflineExport preserves all 3 new layers
+      sc
+        ..harmonicPad = NeomHarmonicPadType.etherealChoir
+        ..harmonicMix = 0.5
+        ..organicPulse = NeomOrganicPulseType.shamanicDrum
+        ..pulseMix = 0.45
+        ..sparkleLayer = NeomSparkleLayerType.caveDrops
+        ..sparkleMix = 0.55;
+      final copy = sc.cloneForOfflineExport();
+      expect(copy.harmonicPad, NeomHarmonicPadType.etherealChoir);
+      expect(copy.harmonicMix, 0.5);
+      expect(copy.organicPulse, NeomOrganicPulseType.shamanicDrum);
+      expect(copy.pulseMix, 0.45);
+      expect(copy.sparkleLayer, NeomSparkleLayerType.caveDrops);
+      expect(copy.sparkleMix, 0.55);
+
+      // Third Eye preset uses the distinct Eye glyph rather than duplicate OM
+      expect(NeomSoundscapeCatalog.thirdEyeOm.centerGlyph, '👁');
+    });
   });
 
   group('Propiarmonía Omming Tracker & Ambient Visual Registry', () {

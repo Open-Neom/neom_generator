@@ -5,15 +5,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:neom_commons/ui/theme/app_color.dart';
+import 'package:neom_commons/utils/constants/translations/app_translation_constants.dart';
 import 'package:sint/sint.dart';
 
 import '../../data/neom_soundscape_catalog.dart';
+import '../../utils/constants/generator_translation_constants.dart';
+import '../../utils/constants/neom_generator_constants.dart';
 import '../../utils/enums/neom_spatial_mode.dart';
 import '../neom_generator_controller.dart';
 import '../soundscape/neom_mandala_vortex_painter.dart';
 import '../soundscape/neom_soundscape_visual_registry.dart';
 import 'chamber_center_portal.dart';
+import 'chamber_controls.dart';
 import 'chamber_post_session_invite_dialog.dart';
+import 'neom_sacred_glyph.dart';
 import 'visual_animation.dart';
 
 /// Safe helpers for controller test fakes that implement [NeomGeneratorController]
@@ -215,9 +220,14 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
 
   void _scheduleHudFade() {
     _hideHudTimer?.cancel();
-    if (!widget.controller.isPlaying.value) return;
-    _hideHudTimer = Timer(const Duration(milliseconds: 4500), () {
-      if (mounted && widget.controller.isPlaying.value) {
+    if (!widget.controller.isPlaying.value ||
+        _readBool(() => widget.controller.isRecording.value)) {
+      return;
+    }
+    _hideHudTimer = Timer(const Duration(milliseconds: 4800), () {
+      if (mounted &&
+          widget.controller.isPlaying.value &&
+          !_readBool(() => widget.controller.isRecording.value)) {
         setState(() => _hudVisible = false);
       }
     });
@@ -336,6 +346,23 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
             final instOn = _readBool(
               () => controller.ambientInstrumentEnabled.value,
             );
+            final harmOn = _readBool(
+              () => controller.ambientHarmonicEnabled.value,
+            );
+            final pulseOn = _readBool(
+              () => controller.ambientPulseEnabled.value,
+            );
+            final spkOn = _readBool(
+              () => controller.ambientSparkleEnabled.value,
+            );
+            final recording = _readBool(() => controller.isRecording.value);
+            final detectedHz = _readDouble(
+              () => controller.detectedFrequency.value,
+              0.0,
+            );
+            final rootHz = controller.currentFreq.value;
+            final beatHz = controller.currentBeat.value;
+            final effectiveHudVisible = _hudVisible || recording;
 
             return Stack(
               fit: StackFit.expand,
@@ -503,26 +530,23 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
                                       : null,
                                 ),
                                 child: customSymbol
-                                    ? Text(
-                                        preset.centerGlyph,
-                                        style: TextStyle(
-                                          fontSize:
-                                              preset.centerGlyph.length > 2
-                                                  ? 34
-                                                  : 56,
-                                          fontWeight: FontWeight.w800,
-                                          color: Colors.white.withValues(
-                                            alpha: requested ? 0.96 : 0.78,
-                                          ),
-                                          shadows: [
-                                            Shadow(
-                                              color: accent.withValues(
-                                                alpha: 0.85,
-                                              ),
-                                              blurRadius: 18 + pulse * 14,
-                                            ),
-                                          ],
+                                    ? NeomSacredGlyph(
+                                        glyph: preset.centerGlyph,
+                                        size: preset.centerGlyph.length > 2
+                                            ? 60
+                                            : 68,
+                                        color: Colors.white.withValues(
+                                          alpha: requested ? 0.96 : 0.78,
                                         ),
+                                        glowColor: accent,
+                                        shadows: [
+                                          Shadow(
+                                            color: accent.withValues(
+                                              alpha: 0.85,
+                                            ),
+                                            blurRadius: 18 + pulse * 14,
+                                          ),
+                                        ],
                                       )
                                     : FaIcon(
                                         FontAwesomeIcons.om,
@@ -556,9 +580,9 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
                   right: 0,
                   child: AnimatedOpacity(
                     duration: const Duration(milliseconds: 350),
-                    opacity: _hudVisible ? 1.0 : 0.0,
+                    opacity: effectiveHudVisible ? 1.0 : 0.0,
                     child: IgnorePointer(
-                      ignoring: !_hudVisible,
+                      ignoring: !effectiveHudVisible,
                       child: SafeArea(
                         bottom: false,
                         child: Padding(
@@ -611,13 +635,12 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
                                 ),
                               ),
                               const SizedBox(width: 10),
-                              _cinemaIconBtn(
+                              _omSymbolToggleBtn(
                                 key: const ValueKey(
                                   'chamber-cinema-toggle-symbol',
                                 ),
-                                icon: _showCenterSymbol
-                                    ? Icons.visibility_rounded
-                                    : Icons.visibility_off_rounded,
+                                visible: _showCenterSymbol,
+                                accent: customSymbol ? glow : AppColor.bondiBlue,
                                 tooltip: _showCenterSymbol
                                     ? (isEs
                                           ? 'Ocultar símbolo central'
@@ -640,33 +663,45 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
                   ),
                 ),
 
-                // ── 5. Ultra-Minimal Organic Bottom Dock (Symbols + Gradual Sound Layers + Play) ──
+                // ── 5. Organic Bottom Dock (Frequency / Mic / Beat + Symbols + Sound Layers + Play) ──
                 Positioned(
                   left: 0,
                   right: 0,
                   bottom: 0,
                   child: AnimatedOpacity(
                     duration: const Duration(milliseconds: 350),
-                    opacity: _hudVisible ? 1.0 : 0.0,
+                    opacity: effectiveHudVisible ? 1.0 : 0.0,
                     child: IgnorePointer(
-                      ignoring: !_hudVisible,
+                      ignoring: !effectiveHudVisible,
                       child: SafeArea(
                         top: false,
                         child: Container(
-                          padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+                          padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: [
                                 Colors.transparent,
-                                Colors.black.withValues(alpha: 0.65),
+                                Colors.black.withValues(alpha: 0.72),
                               ],
                             ),
                           ),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              // Compact Translucent Frequency / Microphone / Binaural Tuner
+                              _buildImmersionTunerBar(
+                                context: context,
+                                isEs: isEs,
+                                rootHz: rootHz,
+                                beatHz: beatHz,
+                                recording: recording,
+                                detectedHz: detectedHz,
+                                accent: customSymbol ? glow : AppColor.bondiBlue,
+                              ),
+                              const SizedBox(height: 10),
+
                               // Symbol & Color Aura orbs (OM first by default!)
                               SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
@@ -705,14 +740,14 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
                                   ],
                                 ),
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 10),
 
-                              // Gradual Sound Layers + Soft Play/Pause Orb
+                              // 6 Gradual Sound Layers + Soft Play/Pause Orb
                               Wrap(
                                 alignment: WrapAlignment.center,
                                 crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 8,
-                                runSpacing: 8,
+                                spacing: 7,
+                                runSpacing: 7,
                                 children: [
                                   _cinemaPill(
                                     icon: Icons.record_voice_over_rounded,
@@ -734,6 +769,18 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
                                       _safeCall(controller.toggleAmbientAir);
                                     },
                                   ),
+                                  _cinemaPill(
+                                    icon: Icons.music_note_rounded,
+                                    label: isEs ? 'Instrumento' : 'Instrument',
+                                    accent: secondary,
+                                    active: instOn,
+                                    onTap: () {
+                                      _wakeHud();
+                                      _safeCall(
+                                        controller.toggleAmbientInstrument,
+                                      );
+                                    },
+                                  ),
                                   InkWell(
                                     key: const ValueKey(
                                       'chamber-cinema-play-toggle',
@@ -741,8 +788,8 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
                                     customBorder: const CircleBorder(),
                                     onTap: _handlePlayToggle,
                                     child: Container(
-                                      width: 52,
-                                      height: 52,
+                                      width: 48,
+                                      height: 48,
                                       decoration: BoxDecoration(
                                         shape: BoxShape.circle,
                                         color: (customSymbol
@@ -761,19 +808,41 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
                                             ? Icons.pause_rounded
                                             : Icons.play_arrow_rounded,
                                         color: Colors.white,
-                                        size: 28,
+                                        size: 26,
                                       ),
                                     ),
                                   ),
                                   _cinemaPill(
-                                    icon: Icons.music_note_rounded,
-                                    label: isEs ? 'Instrumento' : 'Instrument',
-                                    accent: secondary,
-                                    active: instOn,
+                                    icon: Icons.graphic_eq_rounded,
+                                    label: isEs ? 'Armónicos' : 'Harmonics',
+                                    accent: const Color(0xFF64B5F6),
+                                    active: harmOn,
                                     onTap: () {
                                       _wakeHud();
                                       _safeCall(
-                                        controller.toggleAmbientInstrument,
+                                        controller.toggleAmbientHarmonic,
+                                      );
+                                    },
+                                  ),
+                                  _cinemaPill(
+                                    icon: Icons.favorite_border_rounded,
+                                    label: isEs ? 'Pulso' : 'Pulse',
+                                    accent: const Color(0xFFFF8A80),
+                                    active: pulseOn,
+                                    onTap: () {
+                                      _wakeHud();
+                                      _safeCall(controller.toggleAmbientPulse);
+                                    },
+                                  ),
+                                  _cinemaPill(
+                                    icon: Icons.auto_awesome_rounded,
+                                    label: isEs ? 'Natura' : 'Nature',
+                                    accent: const Color(0xFF69F0AE),
+                                    active: spkOn,
+                                    onTap: () {
+                                      _wakeHud();
+                                      _safeCall(
+                                        controller.toggleAmbientSparkle,
                                       );
                                     },
                                   ),
@@ -839,9 +908,306 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
     );
   }
 
-  Widget _cinemaIconBtn({
+  double _readDouble(double Function() reader, double fallback) {
+    try {
+      return reader();
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  Future<void> _promptNumericValue({
+    required BuildContext context,
+    required String label,
+    required double currentValue,
+    required ValueChanged<String> onSubmit,
+  }) async {
+    _hideHudTimer?.cancel();
+    final textCtrl = TextEditingController(
+      text: formatChamberFrequency(currentValue),
+    );
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: const Color(0xFF141826),
+        title: Text(label, style: const TextStyle(color: Colors.white)),
+        content: TextField(
+          controller: textCtrl,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: const TextStyle(color: Colors.white, fontFamily: 'Courier'),
+          decoration: const InputDecoration(suffixText: 'Hz'),
+          onSubmitted: (v) => Navigator.of(dialogCtx).pop(v),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: Text(GeneratorTranslationConstants.cancelControl.tr),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(textCtrl.text),
+            child: Text(GeneratorTranslationConstants.applyControl.tr),
+          ),
+        ],
+      ),
+    );
+    textCtrl.dispose();
+    if (mounted) {
+      if (result != null && result.trim().isNotEmpty) {
+        onSubmit(result.trim());
+      }
+      _wakeHud();
+    }
+  }
+
+  Widget _buildImmersionTunerBar({
+    required BuildContext context,
+    required bool isEs,
+    required double rootHz,
+    required double beatHz,
+    required bool recording,
+    required double detectedHz,
+    required Color accent,
+  }) {
+    final controller = widget.controller;
+    final rootLabel = AppTranslationConstants.rootFrequency.tr;
+    final beatLabel = AppTranslationConstants.binauralBeat.tr;
+
+    Widget tunerChip({
+      required Key key,
+      required String label,
+      required double value,
+      required bool allowLargeHoldStep,
+      required VoidCallback onDecrease,
+      required VoidCallback onIncrease,
+      required ValueChanged<double> onStepDecrease,
+      required ValueChanged<double> onStepIncrease,
+      required ValueChanged<String> onSubmit,
+    }) {
+      return Container(
+        key: key,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.48),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: accent.withValues(alpha: 0.34)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white60,
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AcceleratingHoldIconButton(
+                  tooltip:
+                      '${GeneratorTranslationConstants.decreaseControl.tr}: $label',
+                  icon: Icon(Icons.remove, size: 17, color: accent),
+                  constraints: const BoxConstraints(
+                    minWidth: 30,
+                    minHeight: 32,
+                  ),
+                  allowLargeHoldStep: allowLargeHoldStep,
+                  onStep: () {
+                    _wakeHud();
+                    onDecrease();
+                  },
+                  onStepDelta: (step) {
+                    _wakeHud();
+                    onStepDecrease(step);
+                  },
+                ),
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => _promptNumericValue(
+                      context: context,
+                      label: label,
+                      currentValue: value,
+                      onSubmit: onSubmit,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${formatChamberFrequency(value)} Hz',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontFamily: 'Courier',
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                AcceleratingHoldIconButton(
+                  tooltip:
+                      '${GeneratorTranslationConstants.increaseControl.tr}: $label',
+                  icon: Icon(Icons.add, size: 17, color: accent),
+                  constraints: const BoxConstraints(
+                    minWidth: 30,
+                    minHeight: 32,
+                  ),
+                  allowLargeHoldStep: allowLargeHoldStep,
+                  onStep: () {
+                    _wakeHud();
+                    onIncrease();
+                  },
+                  onStepDelta: (step) {
+                    _wakeHud();
+                    onStepIncrease(step);
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    final rootChip = tunerChip(
+      key: const ValueKey('chamber-cinema-root-freq'),
+      label: rootLabel,
+      value: rootHz,
+      allowLargeHoldStep: true,
+      onDecrease: () => _safeCall(() {
+        controller.selectRootFrequency();
+        controller.decreaseSelected();
+      }),
+      onIncrease: () => _safeCall(() {
+        controller.selectRootFrequency();
+        controller.increaseSelected();
+      }),
+      onStepDecrease: (step) => _safeCall(() {
+        controller.selectRootFrequency();
+        controller.decreaseSelected(step: step);
+      }),
+      onStepIncrease: (step) => _safeCall(() {
+        controller.selectRootFrequency();
+        controller.increaseSelected(step: step);
+      }),
+      onSubmit: (text) => _safeCall(() => controller.setFrequencyFromText(text)),
+    );
+
+    final beatChip = tunerChip(
+      key: const ValueKey('chamber-cinema-beat-freq'),
+      label: beatLabel,
+      value: beatHz,
+      allowLargeHoldStep: false,
+      onDecrease: () => _safeCall(() {
+        controller.selectBinauralBeat();
+        controller.decreaseSelected();
+      }),
+      onIncrease: () => _safeCall(() {
+        controller.selectBinauralBeat();
+        controller.increaseSelected();
+      }),
+      onStepDecrease: (step) => _safeCall(() {
+        controller.selectBinauralBeat();
+        controller.decreaseSelected(step: step);
+      }),
+      onStepIncrease: (step) => _safeCall(() {
+        controller.selectBinauralBeat();
+        controller.increaseSelected(step: step);
+      }),
+      onSubmit: (text) => _safeCall(() {
+        final v = double.tryParse(text.replaceAll(',', '.'));
+        if (v != null && v.isFinite) {
+          controller.setBinauralBeat(
+            beat: v.clamp(0.0, NeomGeneratorConstants.binauralBeatMax),
+          );
+        }
+      }),
+    );
+
+    final micButton = ChamberVoiceMicButton(
+      key: const ValueKey('chamber-cinema-voice'),
+      recording: recording,
+      onPressed: () {
+        _wakeHud();
+        _safeCall(() {
+          if (recording) {
+            controller.stopRecording(applyDetectedFrequency: false);
+          } else {
+            controller.startRecording();
+          }
+        });
+      },
+    );
+
+    return Center(
+      child: ConstrainedBox(
+        key: const ValueKey('chamber-cinema-tuner'),
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (recording)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.redAccent.withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: Colors.redAccent.withValues(alpha: 0.72),
+                    ),
+                  ),
+                  child: Text(
+                    detectedHz > 0
+                        ? (isEs
+                              ? 'Escuchando · ${detectedHz.toStringAsFixed(1)} Hz'
+                              : 'Listening · ${detectedHz.toStringAsFixed(1)} Hz')
+                        : (isEs
+                              ? 'Escuchando tu frecuencia…'
+                              : 'Listening to your voice…'),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: 'Courier',
+                    ),
+                  ),
+                ),
+              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(child: rootChip),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: micButton,
+                ),
+                Expanded(child: beatChip),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _omSymbolToggleBtn({
     Key? key,
-    required IconData icon,
+    required bool visible,
+    required Color accent,
     required String tooltip,
     required VoidCallback onTap,
   }) {
@@ -849,15 +1215,38 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
       message: tooltip,
       child: Material(
         key: key,
-        color: Colors.black.withValues(alpha: 0.44),
-        shape: const CircleBorder(side: BorderSide(color: Colors.white24)),
+        color: visible
+            ? accent.withValues(alpha: 0.22)
+            : Colors.black.withValues(alpha: 0.44),
+        shape: CircleBorder(
+          side: BorderSide(
+            color: visible ? accent.withValues(alpha: 0.80) : Colors.white24,
+            width: visible ? 1.3 : 1.0,
+          ),
+        ),
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
           child: SizedBox(
-            width: 36,
-            height: 36,
-            child: Icon(icon, size: 18, color: Colors.white70),
+            width: 38,
+            height: 38,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                FaIcon(
+                  FontAwesomeIcons.om,
+                  size: 17,
+                  color: visible ? Colors.white : Colors.white38,
+                ),
+                if (!visible)
+                  CustomPaint(
+                    size: const Size(24, 24),
+                    painter: _DiagonalSlashPainter(
+                      color: Colors.white54,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -895,16 +1284,36 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
                 ? [BoxShadow(color: color.withValues(alpha: 0.4), blurRadius: 10)]
                 : null,
           ),
-          child: Text(
-            glyph,
-            style: TextStyle(
-              color: selected ? Colors.white : color,
-              fontSize: glyph.length > 2 ? 10 : 14,
-              fontWeight: FontWeight.w800,
-            ),
+          child: NeomSacredGlyph(
+            glyph: glyph,
+            size: glyph.length > 2 ? 17 : 18,
+            color: selected ? Colors.white : color,
+            glowColor: color,
           ),
         ),
       ),
     );
   }
+}
+
+class _DiagonalSlashPainter extends CustomPainter {
+  final Color color;
+  const _DiagonalSlashPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(size.width * 0.18, size.height * 0.82),
+      Offset(size.width * 0.82, size.height * 0.18),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _DiagonalSlashPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

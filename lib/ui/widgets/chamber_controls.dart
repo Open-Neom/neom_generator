@@ -7,6 +7,7 @@ import 'package:neom_commons/ui/theme/app_color.dart';
 import 'package:sint/sint.dart';
 
 import '../../utils/constants/generator_translation_constants.dart';
+import 'neom_sacred_glyph.dart';
 
 /// Compact display only: editing uses the original precision, never this text.
 String formatChamberFrequency(double value) {
@@ -109,7 +110,9 @@ class _ChamberFrequencyControlState extends State<ChamberFrequencyControl> {
       borderRadius: BorderRadius.circular(12),
       onTap: widget.onSelect,
       child: Container(
-        padding: EdgeInsets.all(widget.compact ? 6 : 12),
+        padding: widget.compact
+            ? const EdgeInsets.symmetric(horizontal: 6, vertical: 4)
+            : const EdgeInsets.all(12),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
@@ -186,21 +189,27 @@ class _ChamberFrequencyControlState extends State<ChamberFrequencyControl> {
       Text(
         widget.label,
         textAlign: TextAlign.center,
-        style: const TextStyle(color: Colors.white70, fontSize: 12),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(color: Colors.white70, fontSize: 11),
       ),
       LayoutBuilder(
         builder: (context, constraints) {
           final value = TextButton(
             style: TextButton.styleFrom(
-              minimumSize: const Size(48, 48),
+              minimumSize: const Size(44, 40),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               padding: const EdgeInsets.symmetric(horizontal: 2),
               foregroundColor: Colors.white,
             ),
             onPressed: _edit,
-            child: Text(
-              '${formatChamberFrequency(widget.value)} Hz',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 20, fontFamily: 'Courier'),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '${formatChamberFrequency(widget.value)} Hz',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 18, fontFamily: 'Courier'),
+              ),
             ),
           );
           final edit = Tooltip(
@@ -211,7 +220,8 @@ class _ChamberFrequencyControlState extends State<ChamberFrequencyControl> {
           final decrease = AcceleratingHoldIconButton(
             tooltip:
                 '${GeneratorTranslationConstants.decreaseControl.tr}: ${widget.label}',
-            icon: const Icon(Icons.remove, size: 20),
+            icon: const Icon(Icons.remove, size: 19),
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
             onStep: widget.onDecrease,
             onStepDelta: widget.onStepDecrease,
             allowLargeHoldStep: widget.allowLargeHoldStep,
@@ -219,7 +229,8 @@ class _ChamberFrequencyControlState extends State<ChamberFrequencyControl> {
           final increase = AcceleratingHoldIconButton(
             tooltip:
                 '${GeneratorTranslationConstants.increaseControl.tr}: ${widget.label}',
-            icon: const Icon(Icons.add, size: 20),
+            icon: const Icon(Icons.add, size: 19),
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
             onStep: widget.onIncrease,
             onStepDelta: widget.onStepIncrease,
             allowLargeHoldStep: widget.allowLargeHoldStep,
@@ -838,23 +849,17 @@ class ChamberPlaybackButton extends StatelessWidget {
                       ),
                     ),
                   if (hasCustomGlyph)
-                    Text(
-                      symbolGlyph!,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: symbolGlyph!.length > 2
-                            ? iconSize * 0.44
-                            : iconSize * 0.66,
-                        fontWeight: FontWeight.w800,
-                        height: 1.0,
-                        color: requested ? activeColor : Colors.white,
-                        shadows: [
-                          Shadow(
-                            color: baseAccent.withAlpha(requested ? 235 : 140),
-                            blurRadius: requested ? (14 + clampedPulse * 12) : 8,
-                          ),
-                        ],
-                      ),
+                    NeomSacredGlyph(
+                      glyph: symbolGlyph!,
+                      size: iconSize * 0.80,
+                      color: requested ? activeColor : Colors.white,
+                      glowColor: baseAccent,
+                      shadows: [
+                        Shadow(
+                          color: baseAccent.withAlpha(requested ? 235 : 140),
+                          blurRadius: requested ? (14 + clampedPulse * 12) : 8,
+                        ),
+                      ],
                     )
                   else
                     FaIcon(

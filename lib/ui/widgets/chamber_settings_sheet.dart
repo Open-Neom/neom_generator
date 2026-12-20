@@ -312,8 +312,8 @@ class ChamberDialFullscreenButton extends StatelessWidget {
 
     return Tooltip(
       message: isEs
-          ? 'Modo Cinema · Pantalla completa inmersiva'
-          : 'Cinema Mode · Immersive fullscreen',
+          ? 'Modo Inmersión · Pantalla completa inmersiva'
+          : 'Immersion Mode · Fullscreen meditation',
       child: Material(
         key: const ValueKey('chamber-dial-fullscreen-living'),
         color: Colors.black.withValues(alpha: 0.48),
@@ -349,9 +349,9 @@ class ChamberDialFullscreenButton extends StatelessWidget {
                 ),
                 if (!compact) ...[
                   const SizedBox(width: 4),
-                  const Text(
-                    'Cinema',
-                    style: TextStyle(
+                  Text(
+                    isEs ? 'Inmersión' : 'Immersion',
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 11,
                       fontWeight: FontWeight.w800,

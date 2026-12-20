@@ -522,30 +522,62 @@ void main() {
   );
 
   testWidgets(
-    'Fullscreen Cinema Mode removes all scientific/electronic chrome and keeps audio uninterrupted',
+    'Fullscreen Immersion Mode removes scientific chrome, exposes Om symbol toggle, live Hz/Mic/Beat tuner, and keeps audio uninterrupted',
     (tester) async {
       final controller = await mount(tester, const Size(1440, 900));
       controller.fields[#isPlaying].value = true;
       controller.fields[#playbackRequested].value = true;
       await tester.pump();
 
-      // Tap fullscreen Cinema button on the dial.
+      // Studio displays "Inmersión" (not "Cinema") and 6 sound layer cards.
+      expect(find.text('Inmersión'), findsWidgets);
+      expect(find.text('Cinema'), findsNothing);
+      expect(find.byKey(const ValueKey('chamber-layer-harmonic')), findsOneWidget);
+      expect(find.byKey(const ValueKey('chamber-layer-pulse')), findsOneWidget);
+      expect(find.byKey(const ValueKey('chamber-layer-sparkle')), findsOneWidget);
+
+      // Tap fullscreen Immersion button on the dial.
       await tester.tap(find.byKey(const ValueKey('chamber-dial-fullscreen-living')));
       await tester.pump();
 
-      // Pure Meditation Cinema is active: ZERO scientific/electronic widgets!
+      // Immersion Mode is active: zero scientific panels, but Hz/Mic/Beat tuner & Om toggle work!
       expect(find.byKey(const ValueKey('chamber-cinema-view')), findsOneWidget);
       expect(
         find.byKey(const ValueKey('chamber-cinema-center-symbol')),
         findsOneWidget,
       );
+      expect(find.byKey(const ValueKey('chamber-cinema-tuner')), findsOneWidget);
+      expect(find.byKey(const ValueKey('chamber-cinema-root-freq')), findsOneWidget);
+      expect(find.byKey(const ValueKey('chamber-cinema-voice')), findsOneWidget);
+      expect(find.byKey(const ValueKey('chamber-cinema-beat-freq')), findsOneWidget);
       expect(find.byKey(const ValueKey('chamber-web-oscilloscope')), findsNothing);
-      expect(find.byType(ChamberFrequencyControl), findsNothing);
       expect(find.byType(ChamberOctaveControl), findsNothing);
       expect(find.text('LISSAJOUS'), findsNothing);
       expect(controller.isPlaying.value, isTrue);
 
-      // Exit Cinema restores full studio cleanly without stopping audio.
+      // Tapping the Om toggle hides and restores the center symbol.
+      await tester.tap(find.byKey(const ValueKey('chamber-cinema-toggle-symbol')));
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('chamber-cinema-center-symbol')),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const ValueKey('chamber-cinema-toggle-symbol')));
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('chamber-cinema-center-symbol')),
+        findsOneWidget,
+      );
+
+      // Tapping the Mic inside Immersion activates live voice frequency capture.
+      await tester.tap(find.byKey(const ValueKey('chamber-cinema-voice')));
+      await tester.pump();
+      expect(controller.isRecording.value, isTrue);
+      await tester.tap(find.byKey(const ValueKey('chamber-cinema-voice')));
+      await tester.pump();
+      expect(controller.isRecording.value, isFalse);
+
+      // Exit Immersion restores full studio cleanly without stopping audio.
       await tester.tap(find.byKey(const ValueKey('chamber-cinema-exit')));
       await tester.pump();
       expect(find.byKey(const ValueKey('chamber-cinema-view')), findsNothing);

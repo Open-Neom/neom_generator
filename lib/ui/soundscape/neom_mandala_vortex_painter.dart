@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../domain/models/neom_soundscape_preset.dart';
+import '../widgets/neom_sacred_glyph.dart';
 
 /// Real-time 60 FPS hypnotic Cosmic Tunnel + Swirling Plasma Nebula +
 /// Multi-Layered Counter-Rotating Sacred Mandala painter.
@@ -627,6 +628,18 @@ class NeomMandalaVortexPainter extends CustomPainter {
   }
 
   void _drawCenterGlyph(Canvas canvas, double minDim, double auraBoost) {
+    if (NeomSacredGlyph.isThirdEye(centerGlyph)) {
+      final eyeSize = (minDim * 0.16).clamp(18.0, 96.0);
+      NeomSacredGlyph.drawMysticEyeOnCanvas(
+        canvas,
+        Offset.zero,
+        eyeSize,
+        Colors.white.withValues(alpha: (0.92 + auraBoost * 0.08).clamp(0.0, 1.0)),
+        glowColor: glowColor,
+        simplified: simplified,
+      );
+      return;
+    }
     final isNumeric = centerGlyph.length > 2;
     final fontSize = (minDim * (isNumeric ? 0.064 : 0.12)).clamp(15.0, 78.0);
     final painter = TextPainter(

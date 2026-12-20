@@ -55,6 +55,7 @@ class NeomGeneratorWebPage extends StatelessWidget {
       if (readCinemaMode(controller)) {
         return ChamberCinemaView(controller: controller);
       }
+      final largeText = MediaQuery.textScalerOf(context).scale(12) > 18;
       return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: SintAppBar(
@@ -152,8 +153,8 @@ class NeomGeneratorWebPage extends StatelessWidget {
                 side: BorderSide(
                   color: const Color(0xFF64FFDA).withValues(alpha: 0.52),
                 ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
+                padding: EdgeInsets.symmetric(
+                  horizontal: largeText ? 8 : 10,
                   vertical: 4,
                 ),
                 visualDensity: VisualDensity.compact,
@@ -166,14 +167,18 @@ class NeomGeneratorWebPage extends StatelessWidget {
                 color: Color(0xFF64FFDA),
                 size: 16,
               ),
-              label: const Text(
-                'Cinema',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              label: largeText
+                  ? const SizedBox.shrink()
+                  : Text(
+                      (Sint.locale?.languageCode ?? 'es') == 'es'
+                          ? 'Inmersión'
+                          : 'Immersion',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
             ),
           ),
           Padding(
@@ -192,8 +197,8 @@ class NeomGeneratorWebPage extends StatelessWidget {
                 side: BorderSide(
                   color: AppColor.bondiBlue.withValues(alpha: 0.50),
                 ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
+                padding: EdgeInsets.symmetric(
+                  horizontal: largeText ? 8 : 10,
                   vertical: 4,
                 ),
                 visualDensity: VisualDensity.compact,
@@ -206,16 +211,16 @@ class NeomGeneratorWebPage extends StatelessWidget {
                 color: Color(0xFF64FFDA),
                 size: 15,
               ),
-              label: Text(
-                (Sint.locale?.languageCode ?? 'es') == 'es'
-                    ? 'Timeline'
-                    : 'Timeline',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              label: largeText
+                  ? const SizedBox.shrink()
+                  : const Text(
+                      'Timeline',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
             ),
           ),
           if (controller.userServiceImpl != null) ...[
@@ -748,16 +753,21 @@ class NeomGeneratorWebPage extends StatelessWidget {
                   cards[1],
                 ],
               )
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(child: cards[0]),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: voiceButton,
+            : Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 508),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(child: cards[0]),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: voiceButton,
+                      ),
+                      Expanded(child: cards[1]),
+                    ],
                   ),
-                  Expanded(child: cards[1]),
-                ],
+                ),
               );
       },
     );

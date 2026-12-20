@@ -51,7 +51,7 @@ class NeomSoundscapeCatalog {
     glowColorValue: 0xFF5CE1E6,
     petalCount: 16,
     visualStyle: NeomVortexStyle.ajnaOm,
-    centerGlyph: 'ॐ',
+    centerGlyph: '👁',
     suggestedSpatialMode: NeomSpatialMode.orbit,
     suggestedSpatialIntensity: 0.45,
     suggestedOrbitSpeed: 0.10,
