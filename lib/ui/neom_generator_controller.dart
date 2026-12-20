@@ -742,6 +742,27 @@ class NeomGeneratorController extends SintController
         currentBeat.value = 0;
       }
 
+      // Allow deep-tuning from a shared Timeline Session Card ("Sintonizar Hz")
+      final args = Sint.arguments;
+      if (args is Map) {
+        final rawCarrier = args['carrierHz'];
+        if (rawCarrier is num && rawCarrier.isFinite) {
+          currentFreq.value = rawCarrier.toDouble().clamp(
+            NeomGeneratorConstants.frequencyMin,
+            isAdmin
+                ? NeomGeneratorConstants.frequencyMax
+                : NeomGeneratorConstants.frequencyLimit,
+          );
+        }
+        final rawBeat = args['binauralBeatHz'];
+        if (rawBeat is num && rawBeat.isFinite) {
+          currentBeat.value = rawBeat.toDouble().clamp(
+            0.0,
+            NeomGeneratorConstants.binauralBeatMax,
+          );
+        }
+      }
+
       // Audio is activated by a gesture; microphone permission is requested
       // only when voice detection is explicitly selected.
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neom_core/domain/model/neom/neom_chamber_preset.dart';
 import 'package:neom_core/domain/model/neom/neom_neuro_state.dart';
+import 'package:neom_core/domain/model/neom/neom_session_post_data.dart';
 import 'package:neom_generator/data/implementations/incienso_tracker.dart';
 import 'package:neom_generator/data/neom_soundscape_catalog.dart';
 import 'package:neom_generator/data/translations/generator_es_translations.dart';
@@ -500,7 +501,9 @@ void main() {
         isNull,
       );
 
-      // Stopping a session >= 10s invites the user to explore the Timeline.
+      // Stopping a session >= 10s opens the exclusive "Compartir tu sesión"
+      // composer with live verified achievement card preview, feeling chips,
+      // and session note input.
       controller.fields[#isPlaying].value = true;
       controller.fields[#playbackRequested].value = true;
       controller.fields[#sessionElapsed] = const Duration(seconds: 45);
@@ -516,6 +519,59 @@ void main() {
         find.byKey(const ValueKey('chamber-invite-explore-timeline')),
         findsOneWidget,
       );
+      expect(find.text('Compartir tu sesión'), findsOneWidget);
+      expect(find.text('Explorar el Timeline →'), findsNothing);
+      expect(find.byKey(const ValueKey('neom-session-post-card')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('neom-session-achievements')),
+        findsOneWidget,
+      );
+
+      // Capturing feeling + note updates the live card preview cleanly.
+      await tester.tap(find.text('✨ En paz'));
+      await tester.enterText(
+        find.byKey(const ValueKey('chamber-session-note-input')),
+        'Mucha calma con 432 Hz',
+      );
+      await tester.pump();
+      expect(find.text('Mucha calma con 432 Hz'), findsWidgets);
+
+      // Verify NeomSessionPostData JSON codec & achievements round-trip cleanly.
+      final sample = NeomSessionPostData(
+        durationSeconds: 360,
+        frequencyHz: 432.0,
+        beatHz: 6.0,
+        musicalNote: 'A4 · La4',
+        neuroState: 'calm',
+        coherencePercent: 92,
+        omCount: 12,
+        ommingSeconds: 95,
+        ommingPercent: 26,
+        vocalHarmonyPercent: 86,
+        breathCycles: 14,
+        symbolGlyph: '👁',
+        visualScene: 'Mandala',
+        soundLayers: const ['ॐ AUM', 'Tanpura 3:2'],
+        achievements: NeomSessionPostData.computeAchievements(
+          durationSeconds: 360,
+          frequencyHz: 432.0,
+          beatHz: 6.0,
+          coherencePercent: 92,
+          omCount: 12,
+          ommingSeconds: 95,
+          vocalHarmonyPercent: 86,
+          breathCycles: 14,
+          soundLayers: const ['ॐ AUM', 'Tanpura 3:2'],
+        ),
+        note: 'Excelente práctica',
+        feelingAfter: '✨ En paz',
+      );
+      final parsed = NeomSessionPostData.tryParse(sample.toJsonString());
+      expect(parsed, isNotNull);
+      expect(parsed!.omCount, 12);
+      expect(parsed.achievements, contains('om_master'));
+      expect(parsed.achievements, contains('harmonic_voice'));
+      expect(parsed.achievements, contains('deep_practice'));
 
       await tester.pumpWidget(const SizedBox.shrink());
     },

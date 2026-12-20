@@ -11,6 +11,7 @@ import '../../utils/constants/generator_translation_constants.dart';
 import '../neom_generator_controller.dart';
 import '../painters/lissajous_painter.dart';
 import 'chamber_controls.dart';
+import 'chamber_post_session_invite_dialog.dart';
 import 'chamber_sessions_button.dart';
 import 'signal_paint.dart';
 import 'visual_animation.dart';
@@ -166,20 +167,62 @@ class _ChamberPracticeToolbarState extends State<ChamberPracticeToolbar> {
               if (widget.compact)
                 Obx(
                   () => controller.canReflectSession.value
-                      ? TextButton.icon(
-                          style: TextButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton.icon(
+                              key: const ValueKey('chamber-share-session-button'),
+                              style: TextButton.styleFrom(
+                                foregroundColor: const Color(0xFF64FFDA),
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.auto_awesome_rounded,
+                                size: 15,
+                              ),
+                              label: Text(
+                                (Sint.locale?.languageCode ?? 'es') == 'es'
+                                    ? 'Compartir sesión'
+                                    : 'Share session',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              onPressed: () {
+                                ChamberPostSessionInviteDialog.showIfEligible(
+                                  context,
+                                  controller,
+                                  elapsed:
+                                      controller.sessionElapsed > Duration.zero
+                                          ? controller.sessionElapsed
+                                          : const Duration(seconds: 10),
+                                  minDuration: Duration.zero,
+                                );
+                              },
                             ),
-                          ),
-                          icon: const Icon(Icons.edit_note, size: 17),
-                          label: Text(
-                            GeneratorTranslationConstants.practiceReflection.tr,
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          onPressed: controller.openSessionReflection,
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                              ),
+                              icon: const Icon(Icons.edit_note, size: 17),
+                              label: Text(
+                                GeneratorTranslationConstants
+                                    .practiceReflection
+                                    .tr,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              onPressed: controller.openSessionReflection,
+                            ),
+                          ],
                         )
                       : const SizedBox.shrink(),
                 ),
