@@ -75,11 +75,21 @@ class _SacredGeometryPainter extends CustomPainter {
 
     final t = state.timeSeconds;
     final hzNorm = ((state.carrierHz - 60.0) / 900.0).clamp(0.0, 1.0);
+    final voice = state.userVoiceRms.clamp(0.0, 1.0);
+    final omBoost = state.isUserOmming ? 1.0 : 0.0;
     final beatPulse = state.isPlaying ? (0.5 + 0.5 * sin(state.beatPhase)) : 0.25;
-    final breath = 0.90 + 0.14 * state.breathValue + state.ommingLevel * 0.08;
+    final breath =
+        0.90 +
+        0.12 * state.breathValue +
+        state.ommingLevel * 0.09 +
+        voice * 0.22;
     final primary = state.primaryColor;
     final secondary = state.secondaryColor;
-    final glow = state.glowColor;
+    final glow = Color.lerp(
+      state.glowColor,
+      const Color(0xFF69F0AE),
+      (omBoost * 0.48 + voice * 0.22).clamp(0.0, 0.7),
+    )!;
 
     // Deep radial sanctuary background
     canvas.drawRect(
@@ -237,10 +247,16 @@ class _AuroraBorealisPainter extends CustomPainter {
 
     final t = state.timeSeconds;
     final hzNorm = ((state.carrierHz - 60.0) / 800.0).clamp(0.0, 1.0);
-    final beatFlow = 0.35 + (state.binauralBeatHz.clamp(0.0, 20.0) / 25.0);
+    final voice = state.userVoiceRms.clamp(0.0, 1.0);
+    final beatFlow =
+        0.35 + (state.binauralBeatHz.clamp(0.0, 20.0) / 25.0) + voice * 0.45;
     final primary = state.primaryColor;
     final secondary = state.secondaryColor;
-    final glow = state.glowColor;
+    final glow = Color.lerp(
+      state.glowColor,
+      const Color(0xFF69F0AE),
+      (state.isUserOmming ? 0.5 : voice * 0.35).clamp(0.0, 0.65),
+    )!;
 
     // Arctic midnight gradient
     canvas.drawRect(
@@ -285,7 +301,7 @@ class _AuroraBorealisPainter extends CustomPainter {
     for (int r = 0; r < ribbonCount; r++) {
       final frac = r / ribbonCount;
       final baseY = h * (0.28 + frac * 0.38);
-      final ribbonH = h * (0.24 + 0.10 * state.breathValue);
+      final ribbonH = h * (0.24 + 0.10 * state.breathValue + voice * 0.22);
       final color = palette[r % palette.length];
       final freqK = (1.6 + hzNorm * 2.2) + r * 0.45;
       final speed = t * (0.32 + r * 0.08) * beatFlow;
@@ -438,20 +454,36 @@ class _ZenWaterRipplesPainter extends CustomPainter {
       drawWaveFamily(center, speedL * 0.72, primary);
     }
 
-    // Center standing-wave luminous shimmer ring pulsing to binaural beat
+    // Center standing-wave luminous shimmer ring pulsing to binaural beat & live voice
+    final voice = state.userVoiceRms.clamp(0.0, 1.0);
     final beatGlow = 0.5 + 0.5 * sin(state.beatPhase);
-    final standR = minDim * (0.18 + 0.08 * state.breathValue);
+    final standR = minDim * (0.18 + 0.08 * state.breathValue + voice * 0.16);
     canvas.drawCircle(
       center,
       standR,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = simplified ? 1.6 : 2.8
-        ..color = Colors.white.withValues(alpha: 0.18 + beatGlow * 0.28)
+        ..strokeWidth = (simplified ? 1.6 : 2.8) + voice * 2.4
+        ..color = (state.isUserOmming ? const Color(0xFF69F0AE) : Colors.white)
+            .withValues(alpha: (0.18 + beatGlow * 0.26 + voice * 0.45).clamp(0.0, 0.95))
         ..maskFilter = simplified
             ? null
             : const ui.MaskFilter.blur(ui.BlurStyle.normal, 6),
     );
+    if (voice > 0.04) {
+      for (int k = 0; k < 2; k++) {
+        final vr = standR * (1.18 + k * 0.24 + voice * 0.22);
+        canvas.drawCircle(
+          center,
+          vr,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.6 - k * 0.5
+            ..color = const Color(0xFF69F0AE)
+                .withValues(alpha: (voice * (0.48 - k * 0.18)).clamp(0.0, 0.72)),
+        );
+      }
+    }
   }
 
   @override
@@ -548,18 +580,23 @@ class _CosmicNebulaPainter extends CustomPainter {
       }
     }
 
-    // Glowing galactic core
+    // Glowing galactic core (expands visibly when singing / humming)
+    final voice = state.userVoiceRms.clamp(0.0, 1.0);
     final corePulse = 0.5 + 0.5 * sin(state.beatPhase);
+    final coreR = minDim * (0.14 + corePulse * 0.03 + voice * 0.14);
     canvas.drawCircle(
       center,
-      minDim * (0.14 + corePulse * 0.03),
+      coreR,
       Paint()
         ..shader = ui.Gradient.radial(
           center,
-          minDim * 0.18,
+          coreR * 1.25,
           [
-            Colors.white.withValues(alpha: 0.45 + state.ommingLevel * 0.25),
-            glow.withValues(alpha: 0.35),
+            Colors.white.withValues(
+              alpha: (0.45 + state.ommingLevel * 0.25 + voice * 0.28).clamp(0.0, 0.98),
+            ),
+            (state.isUserOmming ? const Color(0xFF69F0AE) : glow)
+                .withValues(alpha: (0.35 + voice * 0.35).clamp(0.0, 0.85)),
             Colors.transparent,
           ],
           const [0.0, 0.45, 1.0],
@@ -629,7 +666,8 @@ class _HarmonicTunnelPainter extends CustomPainter {
       final alpha = (sin(depth * pi) * (0.52 + state.ommingLevel * 0.34)).clamp(0.0, 0.92);
 
       final path = Path();
-      final waveAmp = r * (0.04 + state.ommingLevel * 0.05);
+      final voice = state.userVoiceRms.clamp(0.0, 1.0);
+      final waveAmp = r * (0.04 + state.ommingLevel * 0.05 + voice * 0.10);
       final segs = simplified ? sides : sides * 3;
       for (int s = 0; s <= segs; s++) {
         final a = rot + (2 * pi * s) / segs;
@@ -713,8 +751,9 @@ class _NeuralConstellationPainter extends CustomPainter {
     );
 
     // Fibonacci sphere points projected into 2D with smooth 3D rotation
+    final voice = state.userVoiceRms.clamp(0.0, 1.0);
     final nodeCount = simplified ? 26 : 54;
-    final radius = minDim * (0.37 + 0.04 * state.breathValue);
+    final radius = minDim * (0.37 + 0.04 * state.breathValue + voice * 0.09);
     final yaw = t * (0.18 + hzNorm * 0.14) + state.userOrbitYaw;
     final pitch = 0.28 * sin(t * 0.22) + state.userOrbitPitch;
     final cosY = cos(yaw);

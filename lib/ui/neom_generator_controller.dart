@@ -263,6 +263,19 @@ class NeomGeneratorController extends SintController
       const NeomPropiarmoniaSnapshot().obs;
   final RxBool isTrackingOmming = false.obs;
 
+  /// When true, the user explicitly enabled the continuous meditation mic
+  /// ("Voz Viva") so it remains open across Play/Pause transitions and drives
+  /// real-time voice-reactive visuals until toggled off.
+  final RxBool keepVoiceMicPinned = false.obs;
+
+  /// User-adjustable multiplier (`0.5..2.0`) controlling how strongly live
+  /// microphone voice energy modulates Cámara Neom & Modo Inmersión visuals.
+  final RxDouble voiceVisualSensitivity = 1.15.obs;
+
+  void setVoiceVisualSensitivity(double value) {
+    voiceVisualSensitivity.value = value.clamp(0.4, 2.0);
+  }
+
   // Optical Webcam Breathing Sensor — 100% local in-RAM torso motion estimator
   final NeomOpticalBreathTracker opticalBreathTracker =
       NeomOpticalBreathTracker();
@@ -1827,11 +1840,15 @@ class NeomGeneratorController extends SintController
   }
 
   /// Stops live Omming capture when a session ends. Keeps metrics if genuine
-  /// OM chanting occurred; silently discards zero-Omming sessions.
+  /// OM chanting or breathing occurred; when [keepVoiceMicPinned] is enabled,
+  /// leaves the meditation microphone live so voice continues driving visuals.
   void _finalizeOmmingForSession() {
+    if (keepVoiceMicPinned.value && propiarmoniaTracker.isTracking) {
+      return;
+    }
     final snap = propiarmoniaTracker.snapshot;
-    final hadOmming = snap.hasOmmingActivity;
-    if (hadOmming) {
+    final hadActivity = snap.hasOmmingActivity || snap.hasBreathActivity;
+    if (hadActivity) {
       propiarmoniaSnapshot.value = NeomPropiarmoniaSnapshot(
         isTracking: false,
         isOmmingNow: false,
@@ -1843,6 +1860,10 @@ class NeomGeneratorController extends SintController
         liveRms: 0.0,
         detectedVocalHz: 0.0,
         harmonicResonance: snap.harmonicResonance,
+        detectedBreathRpm: snap.detectedBreathRpm,
+        detectedBreathCount: snap.detectedBreathCount,
+        breathConfidence: snap.breathConfidence,
+        isBreathActive: false,
       );
     } else {
       propiarmoniaTracker.resetMetrics();
@@ -1851,7 +1872,7 @@ class NeomGeneratorController extends SintController
     if (isTrackingOmming.value || propiarmoniaTracker.isTracking) {
       isTrackingOmming.value = false;
       unawaited(propiarmoniaTracker.stop().then((_) {
-        if (!hadOmming && !_isDisposed) {
+        if (!hadActivity && !_isDisposed) {
           propiarmoniaTracker.resetMetrics();
           propiarmoniaSnapshot.value = const NeomPropiarmoniaSnapshot();
         }
@@ -1862,10 +1883,11 @@ class NeomGeneratorController extends SintController
   Future<void> toggleOmmingPractice() async {
     if (_isDisposed) return;
     if (isTrackingOmming.value) {
+      keepVoiceMicPinned.value = false;
       final snap = await propiarmoniaTracker.stop();
       if (!_isDisposed) {
         isTrackingOmming.value = false;
-        if (snap.hasOmmingActivity) {
+        if (snap.hasOmmingActivity || snap.hasBreathActivity) {
           propiarmoniaSnapshot.value = snap;
         } else {
           propiarmoniaTracker.resetMetrics();
@@ -1893,12 +1915,14 @@ class NeomGeneratorController extends SintController
         readTargetCarrierHz: () => currentFreq.value,
       );
       if (!_isDisposed) {
+        keepVoiceMicPinned.value = true;
         isTrackingOmming.value = true;
         propiarmoniaSnapshot.value = propiarmoniaTracker.snapshot;
         update([AppPageIdConstants.generator]);
       }
     } catch (e, st) {
       if (!_isDisposed) {
+        keepVoiceMicPinned.value = false;
         isTrackingOmming.value = false;
         playbackError.value = GeneratorTranslationConstants.microphoneFailed.tr;
       }

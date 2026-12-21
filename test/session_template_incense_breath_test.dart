@@ -11,9 +11,138 @@ import 'package:neom_generator/engine/breath/neom_optical_breath_analyzer.dart';
 import 'package:neom_generator/engine/neom_soundscape_engine.dart';
 import 'package:neom_generator/ui/neom_generator_controller.dart';
 import 'package:neom_generator/ui/soundscape/neom_soundscape_visual_registry.dart';
+import 'package:neom_generator/ui/widgets/chamber_cinema_view.dart';
 import 'package:neom_generator/ui/widgets/chamber_post_session_invite_dialog.dart';
 import 'package:neom_generator/ui/widgets/neom_burning_incense_widget.dart';
 import 'package:sint/sint.dart';
+
+class _ImmersionMixerTestController implements NeomGeneratorController {
+  @override
+  final RxBool isPlaying = true.obs;
+  @override
+  final RxBool playbackRequested = true.obs;
+  @override
+  final RxDouble currentFreq = 432.0.obs;
+  @override
+  final RxDouble currentBeat = 6.0.obs;
+  @override
+  final RxDouble currentVol = 0.6.obs;
+  @override
+  final RxBool isRecording = false.obs;
+  @override
+  final RxDouble detectedFrequency = 0.0.obs;
+  @override
+  final RxBool isTrackingOmming = false.obs;
+  @override
+  final Rx<NeomPropiarmoniaSnapshot> propiarmoniaSnapshot =
+      const NeomPropiarmoniaSnapshot().obs;
+  @override
+  final RxDouble voiceVisualSensitivity = 1.15.obs;
+  @override
+  final Rxn<NeomAmbientVisualMode> centerVisualMode =
+      Rxn<NeomAmbientVisualMode>(NeomAmbientVisualMode.mandala);
+  @override
+  final Rx<NeomAmbientVisualMode> preferredLivingVisualMode =
+      NeomAmbientVisualMode.mandala.obs;
+  @override
+  final RxString centerPortalPresetId = 'soundscape-third-eye-om'.obs;
+  @override
+  final RxBool useCustomCenterSymbol = false.obs;
+  @override
+  final RxBool autoJourneyEnabled = false.obs;
+
+  @override
+  final RxBool ambientOmmingEnabled = false.obs;
+  @override
+  final RxDouble ambientOmmingMix = 0.55.obs;
+  @override
+  final Rx<NeomMantraVoice> ambientMantra = NeomMantraVoice.om.obs;
+  @override
+  final RxBool ambientAirEnabled = false.obs;
+  @override
+  final RxDouble ambientAirMix = 0.35.obs;
+  @override
+  final Rx<NeomAtmosphereType> ambientAtmosphere =
+      NeomAtmosphereType.cosmicWind.obs;
+  @override
+  final RxBool ambientInstrumentEnabled = false.obs;
+  @override
+  final RxDouble ambientInstrumentMix = 0.45.obs;
+  @override
+  final Rx<NeomInstrumentType> ambientInstrument =
+      NeomInstrumentType.tibetanGong.obs;
+  @override
+  final RxBool ambientHarmonicEnabled = false.obs;
+  @override
+  final RxDouble ambientHarmonicMix = 0.45.obs;
+  @override
+  final Rx<NeomHarmonicPadType> ambientHarmonic =
+      NeomHarmonicPadType.tanpura.obs;
+  @override
+  final RxBool ambientPulseEnabled = false.obs;
+  @override
+  final RxDouble ambientPulseMix = 0.42.obs;
+  @override
+  final Rx<NeomOrganicPulseType> ambientPulse =
+      NeomOrganicPulseType.heartbeat.obs;
+  @override
+  final RxBool ambientSparkleEnabled = false.obs;
+  @override
+  final RxDouble ambientSparkleMix = 0.40.obs;
+  @override
+  final Rx<NeomSparkleLayerType> ambientSparkle =
+      NeomSparkleLayerType.starlight.obs;
+
+  @override
+  Future<void> toggleOmmingPractice() async {
+    isTrackingOmming.toggle();
+    propiarmoniaSnapshot.value = NeomPropiarmoniaSnapshot(
+      isTracking: isTrackingOmming.value,
+      isOmmingNow: isTrackingOmming.value,
+      liveRms: isTrackingOmming.value ? 0.55 : 0.0,
+      detectedVocalHz: isTrackingOmming.value ? 136.1 : 0.0,
+      harmonicResonance: isTrackingOmming.value ? 0.92 : 0.0,
+    );
+  }
+
+  @override
+  void setVolume(double v, {bool? rightOrLeft}) => currentVol.value = v;
+
+  @override
+  void setVoiceVisualSensitivity(double v) => voiceVisualSensitivity.value = v;
+
+  @override
+  void setCenterVisualMode(NeomAmbientVisualMode? mode) =>
+      centerVisualMode.value = mode;
+
+  @override
+  void toggleAmbientOmming() => ambientOmmingEnabled.toggle();
+  @override
+  void setAmbientOmmingMix(double v) => ambientOmmingMix.value = v;
+  @override
+  void toggleAmbientAir() => ambientAirEnabled.toggle();
+  @override
+  void setAmbientAirMix(double v) => ambientAirMix.value = v;
+  @override
+  void toggleAmbientInstrument() => ambientInstrumentEnabled.toggle();
+  @override
+  void setAmbientInstrumentMix(double v) => ambientInstrumentMix.value = v;
+  @override
+  void toggleAmbientHarmonic() => ambientHarmonicEnabled.toggle();
+  @override
+  void setAmbientHarmonicMix(double v) => ambientHarmonicMix.value = v;
+  @override
+  void toggleAmbientPulse() => ambientPulseEnabled.toggle();
+  @override
+  void setAmbientPulseMix(double v) => ambientPulseMix.value = v;
+  @override
+  void toggleAmbientSparkle() => ambientSparkleEnabled.toggle();
+  @override
+  void setAmbientSparkleMix(double v) => ambientSparkleMix.value = v;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _IncenseTestController implements NeomGeneratorController {
   @override
@@ -413,5 +542,74 @@ void main() {
       expect(snap.hasSubject, isFalse);
       expect(snap.hasBreathActivity, isFalse);
     });
+  });
+
+  group('Part 4: Immersion Centered Top Bar, Live Mixer & Meditation Voice Mic', () {
+    testWidgets(
+      'Immersion top bar centers scenes, places Mixer left and Salir far right, opens Mixer, and toggles continuous live voice mic',
+      (tester) async {
+        tester.view.physicalSize = const Size(1440, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final ctrl = _ImmersionMixerTestController();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ChamberCinemaView(controller: ctrl),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+
+        final mixerFinder = find.byKey(const ValueKey('chamber-cinema-mixer-toggle'));
+        final exitFinder = find.byKey(const ValueKey('chamber-cinema-exit'));
+        final liveMicFinder = find.byKey(const ValueKey('chamber-cinema-live-mic'));
+        final mandalaFinder = find.byKey(const ValueKey('cinema-scene-mandala'));
+
+        expect(mixerFinder, findsOneWidget);
+        expect(exitFinder, findsOneWidget);
+        expect(liveMicFinder, findsOneWidget);
+        expect(mandalaFinder, findsOneWidget);
+
+        final mixerRect = tester.getRect(mixerFinder);
+        final exitRect = tester.getRect(exitFinder);
+        final mandalaRect = tester.getRect(mandalaFinder);
+        final liveMicRect = tester.getRect(liveMicFinder);
+
+        // Mixer on left, scenes centered in the middle, Salir at the far right
+        expect(mixerRect.right, lessThan(mandalaRect.left));
+        expect(exitRect.left, greaterThan(liveMicRect.right));
+        expect(exitRect.right, greaterThan(1300));
+
+        // Open floating Mixer and verify all 6 layer sliders + master + voice card
+        await tester.tap(mixerFinder);
+        await tester.pump(const Duration(milliseconds: 150));
+
+        expect(find.byKey(const ValueKey('chamber-cinema-mixer-panel')), findsOneWidget);
+        expect(find.byKey(const ValueKey('mixer-slider-master')), findsOneWidget);
+        expect(find.byKey(const ValueKey('mixer-slider-omming')), findsOneWidget);
+        expect(find.byKey(const ValueKey('mixer-slider-air')), findsOneWidget);
+        expect(find.byKey(const ValueKey('mixer-slider-instrument')), findsOneWidget);
+        expect(find.byKey(const ValueKey('mixer-slider-harmonic')), findsOneWidget);
+        expect(find.byKey(const ValueKey('mixer-slider-pulse')), findsOneWidget);
+        expect(find.byKey(const ValueKey('mixer-slider-sparkle')), findsOneWidget);
+        expect(find.byKey(const ValueKey('mixer-voice-reactive-card')), findsOneWidget);
+
+        // Close Mixer via close button
+        await tester.tap(find.byKey(const ValueKey('chamber-cinema-mixer-close')));
+        await tester.pump(const Duration(milliseconds: 150));
+        expect(find.byKey(const ValueKey('chamber-cinema-mixer-panel')), findsNothing);
+
+        // Toggle live meditation mic ON and verify live voice indicator appears
+        await tester.tap(liveMicFinder);
+        await tester.pump(const Duration(milliseconds: 150));
+        expect(ctrl.isTrackingOmming.value, isTrue);
+        expect(
+          find.byKey(const ValueKey('chamber-cinema-voice-live-badge')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

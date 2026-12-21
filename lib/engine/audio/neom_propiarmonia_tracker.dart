@@ -117,6 +117,14 @@ class NeomPropiarmoniaAnalyzer {
   final NeomAcousticBreathEstimator breathEstimator =
       NeomAcousticBreathEstimator();
 
+  /// Fast zero-allocation getters read directly by 60 FPS visual loops.
+  double get liveRms => _liveRms;
+  bool get isOmmingNow => _inOmming;
+  double get detectedVocalHz => _detectedVocalHz;
+  double get harmonicResonance => _harmonicSamples > 0
+      ? (_harmonicSum / _harmonicSamples).clamp(0.0, 1.0)
+      : 0.0;
+
   void reset() {
     _noiseFloor = 0.010;
     _voicedAccum = 0.0;
@@ -704,7 +712,7 @@ class NeomPropiarmoniaTracker {
 
   void _startUiPulse() {
     _uiPulseTimer?.cancel();
-    _uiPulseTimer = Timer.periodic(const Duration(milliseconds: 220), (_) {
+    _uiPulseTimer = Timer.periodic(const Duration(milliseconds: 80), (_) {
       if (_isTracking) onUpdate?.call(snapshot);
     });
   }

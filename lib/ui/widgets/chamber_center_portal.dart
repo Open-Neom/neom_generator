@@ -88,6 +88,7 @@ class ChamberCenterPortalDial extends StatefulWidget {
 class _ChamberCenterPortalDialState extends State<ChamberCenterPortalDial> {
   double _elapsedAccum = 0.0;
   double _lastClockVal = 0.0;
+  double _smoothVoiceRms = 0.0;
 
   NeomSpatialMode _safeSpatialMode() {
     try {
@@ -488,6 +489,31 @@ class _ChamberCenterPortalDialState extends State<ChamberCenterPortalDial> {
             final t = _elapsedAccum;
             final beatPhase = t * max(0.5, beat) * 2 * pi;
 
+            double rawVoice = 0.0;
+            bool userOmming = false;
+            double sensitivity = 1.15;
+            try {
+              final tracking = controller.isTrackingOmming.value;
+              final snap = controller.propiarmoniaSnapshot.value;
+              sensitivity = controller.voiceVisualSensitivity.value;
+              if (tracking) {
+                rawVoice = max(
+                  snap.liveRms,
+                  controller.propiarmoniaTracker.analyzer.liveRms,
+                );
+                userOmming =
+                    snap.isOmmingNow ||
+                    controller.propiarmoniaTracker.analyzer.isOmmingNow;
+              }
+            } catch (_) {}
+            final targetVoice = (rawVoice * sensitivity).clamp(0.0, 1.0);
+            _smoothVoiceRms = targetVoice > _smoothVoiceRms
+                ? _smoothVoiceRms * 0.55 + targetVoice * 0.45
+                : _smoothVoiceRms * 0.88 + targetVoice * 0.12;
+            final reactiveOmming =
+                ((playing ? 0.52 : 0.24) + _smoothVoiceRms * 0.48)
+                    .clamp(0.0, 1.0);
+
             final visualState = NeomAmbientVisualState(
               mode: mode,
               preset: preset,
@@ -495,7 +521,9 @@ class _ChamberCenterPortalDialState extends State<ChamberCenterPortalDial> {
               binauralBeatHz: beat,
               timeSeconds: t,
               isPlaying: playing,
-              ommingLevel: playing ? 0.52 : 0.24,
+              ommingLevel: reactiveOmming,
+              userVoiceRms: _smoothVoiceRms,
+              isUserOmming: userOmming,
               beatPhase: beatPhase,
               breathValue: 0.5 + 0.5 * sin(t * 0.7),
               spatialMode: _safeSpatialMode(),
@@ -523,7 +551,7 @@ class _ChamberCenterPortalDialState extends State<ChamberCenterPortalDial> {
                   petalCount: preset.petalCount,
                   style: preset.visualStyle,
                   centerGlyph: '',
-                  ommingLevel: playing ? 0.55 : 0.25,
+                  ommingLevel: reactiveOmming,
                   beatPhase: beatPhase,
                   simplified: true,
                 ),
