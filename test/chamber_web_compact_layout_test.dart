@@ -585,9 +585,17 @@ void main() {
       controller.fields[#playbackRequested].value = true;
       await tester.pump();
 
-      // Studio displays "Inmersión" (not "Cinema") and 6 sound layer cards.
+      // Studio displays "Inmersión" (not "Cinema"), 6 sound layers, 1-tap templates, and new living visuals.
       expect(find.text('Inmersión'), findsWidgets);
       expect(find.text('Cinema'), findsNothing);
+      expect(find.byKey(const ValueKey('portal-template-tpl-calma-432')), findsOneWidget);
+      expect(find.byKey(const ValueKey('portal-auto-journey-toggle')), findsOneWidget);
+      expect(find.byKey(const ValueKey('portal-scene-sacredGeometry')), findsOneWidget);
+      expect(find.byKey(const ValueKey('portal-scene-aurora')), findsOneWidget);
+      expect(find.byKey(const ValueKey('portal-scene-waterRipples')), findsOneWidget);
+      expect(find.byKey(const ValueKey('portal-scene-cosmicNebula')), findsOneWidget);
+      expect(find.byKey(const ValueKey('portal-scene-harmonicTunnel')), findsOneWidget);
+      expect(find.byKey(const ValueKey('portal-scene-neuralConstellation')), findsOneWidget);
       expect(find.byKey(const ValueKey('chamber-layer-harmonic')), findsOneWidget);
       expect(find.byKey(const ValueKey('chamber-layer-pulse')), findsOneWidget);
       expect(find.byKey(const ValueKey('chamber-layer-sparkle')), findsOneWidget);
@@ -596,8 +604,23 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('chamber-dial-fullscreen-living')));
       await tester.pump();
 
-      // Immersion Mode is active: zero scientific panels, but Hz/Mic/Beat tuner & Om toggle work!
+      // Immersion Mode is active: zero scientific panels, but Hz/Mic/Beat tuner, Auto-Journey & Om toggle work!
       expect(find.byKey(const ValueKey('chamber-cinema-view')), findsOneWidget);
+      expect(find.byKey(const ValueKey('chamber-cinema-auto-journey')), findsOneWidget);
+
+      // Verify all 6 new built-in reactive visuals render cleanly inside Immersion!
+      for (final mode in const [
+        NeomAmbientVisualMode.sacredGeometry,
+        NeomAmbientVisualMode.aurora,
+        NeomAmbientVisualMode.waterRipples,
+        NeomAmbientVisualMode.cosmicNebula,
+        NeomAmbientVisualMode.harmonicTunnel,
+        NeomAmbientVisualMode.neuralConstellation,
+      ]) {
+        controller.setCenterVisualMode(mode);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.takeException(), isNull, reason: 'Mode $mode rendered cleanly');
+      }
       expect(
         find.byKey(const ValueKey('chamber-cinema-center-symbol')),
         findsOneWidget,

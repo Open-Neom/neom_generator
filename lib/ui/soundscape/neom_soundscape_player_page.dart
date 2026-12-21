@@ -807,12 +807,10 @@ class _NeomSoundscapePlayerPageState extends State<NeomSoundscapePlayerPage>
       userOrbitPitch: _userOrbitPitch,
     );
 
-    final injectedAmbient = _visualMode != NeomAmbientVisualMode.mandala
-        ? NeomSoundscapeVisualRegistry.ambientBuilder?.call(
-            context,
-            visualState,
-          )
-        : null;
+    final injectedAmbient = NeomSoundscapeVisualRegistry.build(
+      context,
+      visualState,
+    );
 
     return Scaffold(
       backgroundColor: const Color(0xFF03040A),

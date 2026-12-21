@@ -179,32 +179,38 @@ class _ChamberCenterPortalDialState extends State<ChamberCenterPortalDial> {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  // Layer 0: Live animated visual clipped cleanly inside the circular dial
-                  if (isLiving)
-                    Positioned.fill(
-                      child: Padding(
-                        padding: EdgeInsets.all(size * 0.042),
-                        child: IgnorePointer(
-                          child: ClipOval(
-                            child: Container(
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: const Color(0xFF060812),
-                                border: Border.all(
-                                  color: glow.withValues(alpha: 0.35),
-                                  width: 1.2,
+                    // Layer 0: Live animated visual clipped cleanly inside the circular dial
+                    if (isLiving)
+                      Positioned.fill(
+                        child: Padding(
+                          padding: EdgeInsets.all(size * 0.042),
+                          child: IgnorePointer(
+                            child: ClipOval(
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: const Color(0xFF060812),
+                                  border: Border.all(
+                                    color: glow.withValues(alpha: 0.35),
+                                    width: 1.2,
+                                  ),
                                 ),
-                              ),
-                              child: _buildLiveVisualLayer(
-                                context: context,
-                                mode: mode,
-                                preset: preset,
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 520),
+                                  child: KeyedSubtree(
+                                    key: ValueKey('dial-visual-${mode.name}'),
+                                    child: _buildLiveVisualLayer(
+                                      context: context,
+                                      mode: mode,
+                                      preset: preset,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
 
                   // Layer 1: 4 Concentric Interactive Circular Sliders (Freq + 3D X/Y/Z)
                   SleekCircularSlider(
@@ -497,15 +503,14 @@ class _ChamberCenterPortalDialState extends State<ChamberCenterPortalDial> {
               orbitPhase: t * 0.55,
             );
 
-            final injected = NeomSoundscapeVisualRegistry.supports(mode)
-                ? NeomSoundscapeVisualRegistry.ambientBuilder?.call(
-                    context,
-                    visualState,
-                  )
-                : null;
+            final resolved = NeomSoundscapeVisualRegistry.build(
+              context,
+              visualState,
+              simplified: true,
+            );
 
-            if (injected != null) {
-              return RepaintBoundary(child: injected);
+            if (resolved != null) {
+              return RepaintBoundary(child: resolved);
             }
 
             return RepaintBoundary(

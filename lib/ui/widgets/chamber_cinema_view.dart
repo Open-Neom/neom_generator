@@ -123,31 +123,37 @@ class _ChamberCinemaBackdropState extends State<ChamberCinemaBackdrop> {
                     orbitPhase: t * 0.45,
                   );
 
-                  final injected = NeomSoundscapeVisualRegistry.supports(mode)
-                      ? NeomSoundscapeVisualRegistry.ambientBuilder?.call(
-                          context,
-                          state,
-                        )
-                      : null;
+                  final resolved = NeomSoundscapeVisualRegistry.build(
+                    context,
+                    state,
+                    simplified: true,
+                  );
 
-                  if (injected != null) {
-                    return RepaintBoundary(child: injected);
-                  }
-                  return RepaintBoundary(
-                    child: CustomPaint(
-                      painter: NeomMandalaVortexPainter(
-                        timeSeconds: t,
-                        primaryColor: state.primaryColor,
-                        secondaryColor: state.secondaryColor,
-                        glowColor: state.glowColor,
-                        petalCount: preset.petalCount,
-                        style: preset.visualStyle,
-                        centerGlyph: '',
-                        ommingLevel: playing ? 0.50 : 0.22,
-                        beatPhase: beatPhase,
-                        simplified: true,
-                      ),
-                      size: Size.infinite,
+                  final visualChild = resolved != null
+                      ? RepaintBoundary(child: resolved)
+                      : RepaintBoundary(
+                          child: CustomPaint(
+                            painter: NeomMandalaVortexPainter(
+                              timeSeconds: t,
+                              primaryColor: state.primaryColor,
+                              secondaryColor: state.secondaryColor,
+                              glowColor: state.glowColor,
+                              petalCount: preset.petalCount,
+                              style: preset.visualStyle,
+                              centerGlyph: '',
+                              ommingLevel: playing ? 0.50 : 0.22,
+                              beatPhase: beatPhase,
+                              simplified: true,
+                            ),
+                            size: Size.infinite,
+                          ),
+                        );
+
+                  return AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 600),
+                    child: KeyedSubtree(
+                      key: ValueKey('backdrop-${mode.name}'),
+                      child: visualChild,
                     ),
                   );
                 });
@@ -185,6 +191,32 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
   bool _hudVisible = true;
   bool _showCenterSymbol = true;
   Timer? _hideHudTimer;
+  final List<_ImmersionRipple> _ripples = [];
+  double _lastRippleSpawnTime = -10.0;
+
+  void _spawnRipple(Offset pos, Color color, {bool throttle = false}) {
+    if (throttle && (_elapsedAccum - _lastRippleSpawnTime) < 0.16) return;
+    _lastRippleSpawnTime = _elapsedAccum;
+    _ripples.removeWhere((r) => (_elapsedAccum - r.birthTime) > 2.0);
+    if (_ripples.length >= 10) _ripples.removeAt(0);
+    _ripples.add(
+      _ImmersionRipple(
+        origin: pos,
+        birthTime: _elapsedAccum,
+        color: color,
+      ),
+    );
+  }
+
+  void _stepScene(int delta) {
+    _wakeHud();
+    final modes = NeomAmbientVisualMode.values;
+    final current = _resolveCinemaVisualMode();
+    final idx = modes.indexOf(current);
+    final nextIdx = ((idx < 0 ? 0 : idx) + delta) % modes.length;
+    final nextMode = modes[nextIdx < 0 ? nextIdx + modes.length : nextIdx];
+    _safeCall(() => widget.controller.setCenterVisualMode(nextMode));
+  }
 
   @override
   void initState() {
@@ -309,21 +341,24 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
     final locale = Sint.locale?.languageCode ?? 'es';
     final isEs = locale == 'es';
 
-    final cinemaModes = <NeomAmbientVisualMode>[
-      NeomAmbientVisualMode.spatial3d,
-      NeomAmbientVisualMode.mandala,
-      NeomAmbientVisualMode.fractal,
-      NeomAmbientVisualMode.cymatics,
-      NeomAmbientVisualMode.flocking,
-      NeomAmbientVisualMode.neuromandala,
-    ];
+    final cinemaModes = NeomAmbientVisualMode.values;
 
     return KeyboardListener(
       focusNode: _focusNode,
       onKeyEvent: (event) {
-        if (event is KeyDownEvent &&
-            event.logicalKey == LogicalKeyboardKey.escape) {
+        if (event is! KeyDownEvent) return;
+        final key = event.logicalKey;
+        if (key == LogicalKeyboardKey.escape) {
           _exitCinema();
+        } else if (key == LogicalKeyboardKey.arrowRight) {
+          _stepScene(1);
+        } else if (key == LogicalKeyboardKey.arrowLeft) {
+          _stepScene(-1);
+        } else if (key == LogicalKeyboardKey.space) {
+          unawaited(_handlePlayToggle());
+        } else if (key == LogicalKeyboardKey.keyO) {
+          _wakeHud();
+          setState(() => _showCenterSymbol = !_showCenterSymbol);
         }
       },
       child: MouseRegion(
@@ -355,6 +390,9 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
             final spkOn = _readBool(
               () => controller.ambientSparkleEnabled.value,
             );
+            final autoJourney = _readBool(
+              () => controller.autoJourneyEnabled.value,
+            );
             final recording = _readBool(() => controller.isRecording.value);
             final detectedHz = _readDouble(
               () => controller.detectedFrequency.value,
@@ -367,20 +405,29 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
             return Stack(
               fit: StackFit.expand,
               children: [
-                // ── 1. Edge-to-Edge Living Visual Projection (100% full screen) ──
+                // ── 1. Edge-to-Edge Living Visual Projection + Interactive Ripples ──
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: _toggleHud,
-                  onPanUpdate: mode == NeomAmbientVisualMode.spatial3d
-                      ? (details) {
-                          setState(() {
-                            _orbitYaw += details.delta.dx * 0.0085;
-                            _orbitPitch =
-                                (_orbitPitch + details.delta.dy * 0.0045)
-                                    .clamp(-0.55, 0.55);
-                          });
-                        }
-                      : null,
+                  onTapUp: (details) {
+                    _spawnRipple(
+                      details.localPosition,
+                      customSymbol ? glow : mode.accentColor,
+                    );
+                    _toggleHud();
+                  },
+                  onPanUpdate: (details) {
+                    _spawnRipple(
+                      details.localPosition,
+                      customSymbol ? glow : mode.accentColor,
+                      throttle: true,
+                    );
+                    setState(() {
+                      _orbitYaw += details.delta.dx * 0.0085;
+                      _orbitPitch =
+                          (_orbitPitch + details.delta.dy * 0.0045)
+                              .clamp(-0.65, 0.65);
+                    });
+                  },
                   child: VisualAnimation(
                     active: true,
                     respectReducedMotion: false,
@@ -414,30 +461,51 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
                           userOrbitPitch: _orbitPitch,
                         );
 
-                        final injected =
-                            NeomSoundscapeVisualRegistry.supports(mode)
-                                ? NeomSoundscapeVisualRegistry.ambientBuilder
-                                    ?.call(context, visualState)
-                                : null;
+                        final resolved = NeomSoundscapeVisualRegistry.build(
+                          context,
+                          visualState,
+                        );
 
-                        if (injected != null) {
-                          return RepaintBoundary(child: injected);
-                        }
-                        return RepaintBoundary(
-                          child: CustomPaint(
-                            painter: NeomMandalaVortexPainter(
-                              timeSeconds: t,
-                              primaryColor: visualState.primaryColor,
-                              secondaryColor: visualState.secondaryColor,
-                              glowColor: visualState.glowColor,
-                              petalCount: preset.petalCount,
-                              style: preset.visualStyle,
-                              centerGlyph: '',
-                              ommingLevel: playing ? 0.6 : 0.3,
-                              beatPhase: beatPhase,
+                        final sceneLayer = resolved != null
+                            ? RepaintBoundary(child: resolved)
+                            : RepaintBoundary(
+                                child: CustomPaint(
+                                  painter: NeomMandalaVortexPainter(
+                                    timeSeconds: t,
+                                    primaryColor: visualState.primaryColor,
+                                    secondaryColor: visualState.secondaryColor,
+                                    glowColor: visualState.glowColor,
+                                    petalCount: preset.petalCount,
+                                    style: preset.visualStyle,
+                                    centerGlyph: '',
+                                    ommingLevel: playing ? 0.6 : 0.3,
+                                    beatPhase: beatPhase,
+                                  ),
+                                  size: Size.infinite,
+                                ),
+                              );
+
+                        return Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 550),
+                              child: KeyedSubtree(
+                                key: ValueKey('cinema-live-${mode.name}'),
+                                child: sceneLayer,
+                              ),
                             ),
-                            size: Size.infinite,
-                          ),
+                            if (_ripples.isNotEmpty)
+                              IgnorePointer(
+                                child: CustomPaint(
+                                  painter: _ImmersionRipplePainter(
+                                    ripples: _ripples,
+                                    now: t,
+                                  ),
+                                  size: Size.infinite,
+                                ),
+                              ),
+                          ],
                         );
                       },
                     ),
@@ -615,11 +683,7 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
                                             ),
                                             icon: m.icon,
                                             label: m.label(locale),
-                                            accent: m ==
-                                                    NeomAmbientVisualMode
-                                                        .spatial3d
-                                                ? const Color(0xFF64FFDA)
-                                                : glow,
+                                            accent: m.accentColor,
                                             active: mode == m,
                                             onTap: () {
                                               _wakeHud();
@@ -634,7 +698,21 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 10),
+                              const SizedBox(width: 8),
+                              _cinemaPill(
+                                key: const ValueKey(
+                                  'chamber-cinema-auto-journey',
+                                ),
+                                icon: Icons.all_inclusive_rounded,
+                                label: isEs ? 'Viaje' : 'Auto',
+                                accent: const Color(0xFF64FFDA),
+                                active: autoJourney,
+                                onTap: () {
+                                  _wakeHud();
+                                  _safeCall(controller.toggleAutoJourney);
+                                },
+                              ),
+                              const SizedBox(width: 8),
                               _omSymbolToggleBtn(
                                 key: const ValueKey(
                                   'chamber-cinema-toggle-symbol',
@@ -1316,4 +1394,56 @@ class _DiagonalSlashPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _DiagonalSlashPainter oldDelegate) =>
       oldDelegate.color != color;
+}
+
+class _ImmersionRipple {
+  final Offset origin;
+  final double birthTime;
+  final Color color;
+
+  const _ImmersionRipple({
+    required this.origin,
+    required this.birthTime,
+    required this.color,
+  });
+}
+
+class _ImmersionRipplePainter extends CustomPainter {
+  final List<_ImmersionRipple> ripples;
+  final double now;
+
+  const _ImmersionRipplePainter({required this.ripples, required this.now});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final r in ripples) {
+      final age = now - r.birthTime;
+      if (age < 0 || age > 2.0) continue;
+      final u = age / 2.0;
+      final eased = 1.0 - pow(1.0 - u, 3.0).toDouble();
+      final radius = 14.0 + eased * 140.0;
+      final alpha = (1.0 - u) * (1.0 - u) * 0.55;
+      canvas.drawCircle(
+        r.origin,
+        radius,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.0 * (1.0 - u * 0.6)
+          ..color = r.color.withValues(alpha: alpha),
+      );
+      if (u < 0.7) {
+        canvas.drawCircle(
+          r.origin,
+          radius * 0.62,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.0
+            ..color = Colors.white.withValues(alpha: alpha * 0.55),
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ImmersionRipplePainter oldDelegate) => true;
 }

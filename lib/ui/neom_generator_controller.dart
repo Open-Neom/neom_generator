@@ -51,6 +51,7 @@ import '../domain/models/incienso.dart';
 import '../domain/models/incienso_audio_state.dart';
 import '../domain/models/incienso_review.dart';
 import '../domain/models/incienso_session.dart';
+import '../domain/models/neom_chamber_template.dart';
 import '../domain/models/neom_soundscape_preset.dart';
 import '../domain/use_cases/neom_generator_service.dart';
 import '../engine/audio/neom_propiarmonia_tracker.dart';
@@ -171,6 +172,9 @@ class NeomGeneratorController extends SintController
       Rxn<NeomAmbientVisualMode>();
   final RxString centerPortalPresetId = NeomSoundscapeCatalog.thirdEyeOm.id.obs;
   final RxBool useCustomCenterSymbol = false.obs;
+  final RxBool autoJourneyEnabled = false.obs;
+  final RxString activeChamberTemplateId = ''.obs;
+  Timer? _autoJourneyTimer;
 
   // Optional gradual additive sound layers inside Cámara Neom (all OFF by default)
   final RxBool ambientOmmingEnabled = false.obs;
@@ -866,6 +870,8 @@ class NeomGeneratorController extends SintController
       }),
     );
     _isDisposed = true;
+    _autoJourneyTimer?.cancel();
+    _autoJourneyTimer = null;
     ++_channelCheckRequest;
     unawaited(
       _channelCheckEngine?.dispose().catchError((Object e, StackTrace st) {
@@ -2719,6 +2725,12 @@ class NeomGeneratorController extends SintController
     null, // Cibernético · ॐ
     NeomAmbientVisualMode.spatial3d,
     NeomAmbientVisualMode.mandala,
+    NeomAmbientVisualMode.sacredGeometry,
+    NeomAmbientVisualMode.aurora,
+    NeomAmbientVisualMode.waterRipples,
+    NeomAmbientVisualMode.cosmicNebula,
+    NeomAmbientVisualMode.harmonicTunnel,
+    NeomAmbientVisualMode.neuralConstellation,
     NeomAmbientVisualMode.fractal,
     NeomAmbientVisualMode.cymatics,
     NeomAmbientVisualMode.flocking,
@@ -2741,6 +2753,61 @@ class NeomGeneratorController extends SintController
   }
 
   void toggleCinemaMode() => setCinemaMode(!cinemaMode.value);
+
+  /// Enables or disables Auto-Journey ("Viaje"), which smoothly evolves
+  /// between living visual scenes every 38 seconds without interrupting audio.
+  void setAutoJourney(bool enabled) {
+    autoJourneyEnabled.value = enabled;
+    _autoJourneyTimer?.cancel();
+    _autoJourneyTimer = null;
+    if (!enabled || _isDisposed) return;
+    if (centerVisualMode.value == null) {
+      setCenterVisualMode(NeomAmbientVisualMode.sacredGeometry);
+    }
+    _autoJourneyTimer = Timer.periodic(const Duration(seconds: 38), (_) {
+      if (_isDisposed || !autoJourneyEnabled.value) return;
+      _advanceLivingVisualOnly(1);
+    });
+  }
+
+  void toggleAutoJourney() => setAutoJourney(!autoJourneyEnabled.value);
+
+  void _advanceLivingVisualOnly(int delta) {
+    final living = NeomSoundscapeVisualRegistry.availableModes;
+    if (living.isEmpty) return;
+    final idx = centerVisualMode.value == null
+        ? -1
+        : living.indexOf(centerVisualMode.value!);
+    final nextIdx = ((idx < 0 ? 0 : idx) + delta) % living.length;
+    setCenterVisualMode(living[nextIdx < 0 ? nextIdx + living.length : nextIdx]);
+  }
+
+  /// Applies a complete 1-tap experience template (visual + symbol + Hz + beat
+  /// + curated sound layers) while keeping every parameter editable afterwards.
+  void applyChamberTemplate(NeomChamberTemplate template) {
+    activeChamberTemplateId.value = template.id;
+    setCenterVisualMode(template.visualMode);
+    centerPortalPresetId.value = template.symbolPresetId;
+    useCustomCenterSymbol.value = template.useCustomSymbol;
+
+    unawaited(setFrequency(template.carrierHz));
+    setBinauralBeat(beat: template.binauralBeatHz);
+
+    ambientMantra.value = template.mantra;
+    ambientOmmingEnabled.value = template.enableOmming;
+    ambientAtmosphere.value = template.atmosphere;
+    ambientAirEnabled.value = template.enableAir;
+    ambientInstrument.value = template.instrument;
+    ambientInstrumentEnabled.value = template.enableInstrument;
+    ambientHarmonic.value = template.harmonicPad;
+    ambientHarmonicEnabled.value = template.enableHarmonic;
+    ambientPulse.value = template.organicPulse;
+    ambientPulseEnabled.value = template.enablePulse;
+    ambientSparkle.value = template.sparkleLayer;
+    ambientSparkleEnabled.value = template.enableSparkle;
+    _syncAmbientSoundscapeLayers();
+    setAutoJourney(template.enableAutoJourney);
+  }
 
   void setCenterVisualMode(NeomAmbientVisualMode? mode) {
     centerVisualMode.value = mode;

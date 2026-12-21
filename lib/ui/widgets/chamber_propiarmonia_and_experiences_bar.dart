@@ -231,7 +231,8 @@ class ChamberExperiencesSpotlight extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isEs = (Sint.locale?.languageCode ?? 'es') == 'es';
+    final locale = Sint.locale?.languageCode ?? 'es';
+    final isEs = locale == 'es';
     final items = [
       (
         icon: Icons.hub_rounded,
@@ -239,36 +240,13 @@ class ChamberExperiencesSpotlight extends StatelessWidget {
         color: const Color(0xFF0095B6),
         onTap: () => _selectCenterMode(null),
       ),
-      (
-        icon: Icons.view_in_ar_rounded,
-        label: isEs ? 'Espacio 3D' : '3D Space',
-        color: const Color(0xFF64FFDA),
-        onTap: () => _selectCenterMode(NeomAmbientVisualMode.spatial3d),
-      ),
-      (
-        icon: Icons.spa_rounded,
-        label: isEs ? 'Mandalas' : 'Mandalas',
-        color: const Color(0xFFFFB74D),
-        onTap: () => _selectCenterMode(NeomAmbientVisualMode.mandala),
-      ),
-      (
-        icon: Icons.blur_on_rounded,
-        label: isEs ? 'Fractales' : 'Fractals',
-        color: const Color(0xFFBA68C8),
-        onTap: () => _selectCenterMode(NeomAmbientVisualMode.fractal),
-      ),
-      (
-        icon: Icons.grain_rounded,
-        label: isEs ? 'Cimática' : 'Cymatics',
-        color: const Color(0xFF4FC3F7),
-        onTap: () => _selectCenterMode(NeomAmbientVisualMode.cymatics),
-      ),
-      (
-        icon: Icons.scatter_plot_rounded,
-        label: 'NeuroFlocking',
-        color: const Color(0xFF4DD0E1),
-        onTap: () => _selectCenterMode(NeomAmbientVisualMode.flocking),
-      ),
+      for (final mode in NeomAmbientVisualMode.values)
+        (
+          icon: mode.icon,
+          label: mode.label(locale),
+          color: mode.accentColor,
+          onTap: () => _selectCenterMode(mode),
+        ),
       (
         icon: Icons.fullscreen_rounded,
         label: isEs ? 'Inmersión ⛶' : 'Immersion ⛶',

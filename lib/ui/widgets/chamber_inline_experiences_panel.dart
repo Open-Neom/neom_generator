@@ -4,6 +4,7 @@ import 'package:neom_core/utils/constants/app_route_constants.dart';
 import 'package:sint/sint.dart';
 
 import '../../data/neom_soundscape_catalog.dart';
+import '../../domain/models/neom_chamber_template.dart';
 import '../../domain/models/neom_soundscape_preset.dart';
 import '../../engine/neom_soundscape_engine.dart';
 import '../neom_generator_controller.dart';
@@ -151,18 +152,95 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
                 final activeMode = readCenterVisualMode(controller);
                 final customSymbol = readUseCustomCenterSymbol(controller);
                 final activePreset = readCenterPortalPreset(controller);
+                final autoJourney = _readBool(
+                  () => controller.autoJourneyEnabled.value,
+                );
+                String activeTplId = '';
+                try {
+                  activeTplId = controller.activeChamberTemplateId.value;
+                } catch (_) {}
 
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // ── 1. Center Dial Visual Scene Selector (changes centerpiece live!) ──
+                    // ── 0. Instant 1-Tap Complete Templates (Visual + Symbol + Hz + Sound) ──
                     _sectionLabel(
-                      isEs ? 'ANIMACIÓN CENTRAL' : 'CENTER ANIMATION',
+                      isEs ? 'TEMPLATES DE 1 CLIC' : '1-TAP TEMPLATES',
+                    ),
+                    const SizedBox(height: 5),
+                    _buildQuickTemplatesWrap(
+                      locale: locale,
+                      activeTemplateId: activeTplId,
+                    ),
+                    const SizedBox(height: 10),
+
+                    // ── 1. Center Dial Visual Scene Selector (13 templates + Auto-Journey!) ──
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _sectionLabel(
+                            isEs ? 'VISUALES VIVOS (13)' : 'LIVING VISUALS (13)',
+                          ),
+                        ),
+                        Tooltip(
+                          message: isEs
+                              ? 'Viaje automático: cambia de escena suavemente cada 38 s'
+                              : 'Auto-Journey: morph smoothly between scenes every 38 s',
+                          child: InkWell(
+                            key: const ValueKey('portal-auto-journey-toggle'),
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () => _safeCall(controller.toggleAutoJourney),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: autoJourney
+                                    ? const Color(0xFF64FFDA)
+                                        .withValues(alpha: 0.22)
+                                    : Colors.white.withValues(alpha: 0.05),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: autoJourney
+                                      ? const Color(0xFF64FFDA)
+                                          .withValues(alpha: 0.85)
+                                      : Colors.white12,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.all_inclusive_rounded,
+                                    size: 11,
+                                    color: autoJourney
+                                        ? const Color(0xFF64FFDA)
+                                        : Colors.white54,
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    isEs ? 'Viaje' : 'Auto',
+                                    style: TextStyle(
+                                      color: autoJourney
+                                          ? Colors.white
+                                          : Colors.white54,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 5),
                     _buildSceneGrid(
                       context: context,
+                      locale: locale,
                       isEs: isEs,
                       activeMode: activeMode,
                     ),
@@ -213,8 +291,69 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
     ),
   );
 
+  Widget _buildQuickTemplatesWrap({
+    required String locale,
+    required String activeTemplateId,
+  }) {
+    return Wrap(
+      spacing: 4,
+      runSpacing: 4,
+      children: [
+        for (final tpl in NeomChamberTemplate.curated)
+          Tooltip(
+            message: tpl.subtitle(locale),
+            child: InkWell(
+              key: ValueKey('portal-template-${tpl.id}'),
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => _safeCall(() => controller.applyChamberTemplate(tpl)),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                decoration: BoxDecoration(
+                  color: activeTemplateId == tpl.id
+                      ? tpl.accent.withValues(alpha: 0.24)
+                      : tpl.accent.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: activeTemplateId == tpl.id
+                        ? tpl.accent.withValues(alpha: 0.92)
+                        : tpl.accent.withValues(alpha: 0.30),
+                    width: activeTemplateId == tpl.id ? 1.2 : 0.8,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(tpl.icon, size: 11.5, color: tpl.accent),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        tpl.label(locale),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: activeTemplateId == tpl.id
+                              ? Colors.white
+                              : Colors.white70,
+                          fontSize: 9.8,
+                          fontWeight: activeTemplateId == tpl.id
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _buildSceneGrid({
     required BuildContext context,
+    required String locale,
     required bool isEs,
     required NeomAmbientVisualMode? activeMode,
   }) {
@@ -234,68 +373,15 @@ class ChamberInlineExperiencesPanel extends StatelessWidget {
         selected: activeMode == null,
         onTap: () => _safeCall(controller.resetToCyberneticOm),
       ),
-      (
-        key: const ValueKey('portal-scene-spatial3d'),
-        icon: Icons.view_in_ar_rounded,
-        label: isEs ? 'Espacio 3D' : '3D Space',
-        color: const Color(0xFF64FFDA),
-        selected: activeMode == NeomAmbientVisualMode.spatial3d,
-        onTap: () => _safeCall(
-          () => controller.setCenterVisualMode(NeomAmbientVisualMode.spatial3d),
+      for (final mode in NeomAmbientVisualMode.values)
+        (
+          key: ValueKey('portal-scene-${mode.name}'),
+          icon: mode.icon,
+          label: mode.label(locale),
+          color: mode.accentColor,
+          selected: activeMode == mode,
+          onTap: () => _safeCall(() => controller.setCenterVisualMode(mode)),
         ),
-      ),
-      (
-        key: const ValueKey('portal-scene-mandala'),
-        icon: Icons.spa_rounded,
-        label: 'Mandala',
-        color: const Color(0xFFFFB74D),
-        selected: activeMode == NeomAmbientVisualMode.mandala,
-        onTap: () => _safeCall(
-          () => controller.setCenterVisualMode(NeomAmbientVisualMode.mandala),
-        ),
-      ),
-      (
-        key: const ValueKey('portal-scene-fractal'),
-        icon: Icons.blur_on_rounded,
-        label: isEs ? 'Fractales' : 'Fractals',
-        color: const Color(0xFFBA68C8),
-        selected: activeMode == NeomAmbientVisualMode.fractal,
-        onTap: () => _safeCall(
-          () => controller.setCenterVisualMode(NeomAmbientVisualMode.fractal),
-        ),
-      ),
-      (
-        key: const ValueKey('portal-scene-cymatics'),
-        icon: Icons.grain_rounded,
-        label: isEs ? 'Cimática' : 'Cymatics',
-        color: const Color(0xFF4FC3F7),
-        selected: activeMode == NeomAmbientVisualMode.cymatics,
-        onTap: () => _safeCall(
-          () => controller.setCenterVisualMode(NeomAmbientVisualMode.cymatics),
-        ),
-      ),
-      (
-        key: const ValueKey('portal-scene-flocking'),
-        icon: Icons.scatter_plot_rounded,
-        label: 'NeuroFlocking',
-        color: const Color(0xFF4DD0E1),
-        selected: activeMode == NeomAmbientVisualMode.flocking,
-        onTap: () => _safeCall(
-          () => controller.setCenterVisualMode(NeomAmbientVisualMode.flocking),
-        ),
-      ),
-      (
-        key: const ValueKey('portal-scene-neuromandala'),
-        icon: Icons.flare_rounded,
-        label: 'NeuroMandala',
-        color: const Color(0xFFF06292),
-        selected: activeMode == NeomAmbientVisualMode.neuromandala,
-        onTap: () => _safeCall(
-          () => controller.setCenterVisualMode(
-            NeomAmbientVisualMode.neuromandala,
-          ),
-        ),
-      ),
       (
         key: const ValueKey('portal-scene-breathing'),
         icon: Icons.air_rounded,

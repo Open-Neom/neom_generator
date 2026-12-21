@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../domain/models/neom_soundscape_preset.dart';
 import '../../engine/neom_soundscape_engine.dart';
 import '../../utils/enums/neom_spatial_mode.dart';
+import 'neom_reactive_visual_painters.dart';
 
 /// Live ambient visual environment selectable directly inside the Sanctuary /
 /// Cámara Viva player without interrupting audio synthesis.
@@ -12,7 +13,13 @@ enum NeomAmbientVisualMode {
   fractal,
   cymatics,
   flocking,
-  neuromandala;
+  neuromandala,
+  sacredGeometry,
+  aurora,
+  waterRipples,
+  cosmicNebula,
+  harmonicTunnel,
+  neuralConstellation;
 
   String label(String locale) {
     final isEs = locale == 'es';
@@ -23,6 +30,12 @@ enum NeomAmbientVisualMode {
       cymatics => isEs ? 'Cimática' : 'Cymatics',
       flocking => 'NeuroFlocking',
       neuromandala => 'NeuroMandala',
+      sacredGeometry => isEs ? 'Geometría' : 'Sacred Geo',
+      aurora => 'Aurora',
+      waterRipples => isEs ? 'Estanque Zen' : 'Zen Pond',
+      cosmicNebula => isEs ? 'Nebulosa' : 'Nebula',
+      harmonicTunnel => isEs ? 'Portal 3D' : '3D Portal',
+      neuralConstellation => isEs ? 'Red Neuronal' : 'Neural Net',
     };
   }
 
@@ -33,6 +46,39 @@ enum NeomAmbientVisualMode {
     cymatics => Icons.grain_rounded,
     flocking => Icons.scatter_plot_rounded,
     neuromandala => Icons.flare_rounded,
+    sacredGeometry => Icons.hexagon_outlined,
+    aurora => Icons.waves_rounded,
+    waterRipples => Icons.water_drop_outlined,
+    cosmicNebula => Icons.auto_awesome_rounded,
+    harmonicTunnel => Icons.cyclone_rounded,
+    neuralConstellation => Icons.hub_outlined,
+  };
+
+  Color get accentColor => switch (this) {
+    spatial3d => const Color(0xFF64FFDA),
+    mandala => const Color(0xFFFFB74D),
+    fractal => const Color(0xFFBA68C8),
+    cymatics => const Color(0xFF4FC3F7),
+    flocking => const Color(0xFF4DD0E1),
+    neuromandala => const Color(0xFFF06292),
+    sacredGeometry => const Color(0xFFFFD54F),
+    aurora => const Color(0xFF69F0AE),
+    waterRipples => const Color(0xFF40C4FF),
+    cosmicNebula => const Color(0xFFCE93D8),
+    harmonicTunnel => const Color(0xFF80D8FF),
+    neuralConstellation => const Color(0xFF7C4DFF),
+  };
+
+  /// Modes rendered natively by `neom_generator` with zero external app plugins.
+  bool get isBuiltIn => switch (this) {
+    mandala ||
+    sacredGeometry ||
+    aurora ||
+    waterRipples ||
+    cosmicNebula ||
+    harmonicTunnel ||
+    neuralConstellation => true,
+    _ => false,
   };
 }
 
@@ -111,8 +157,28 @@ class NeomSoundscapeVisualRegistry {
   };
 
   static bool supports(NeomAmbientVisualMode mode) {
-    if (mode == NeomAmbientVisualMode.mandala) return true;
+    if (mode.isBuiltIn) return true;
     return ambientBuilder != null && registeredModes.contains(mode);
+  }
+
+  /// Resolves the live visual widget for [state], checking app-injected builders
+  /// first and falling back cleanly to `neom_generator`'s built-in reactive
+  /// 60 FPS painters (returns `null` only for [NeomAmbientVisualMode.mandala],
+  /// which callers paint via `NeomMandalaVortexPainter`).
+  static Widget? build(
+    BuildContext context,
+    NeomAmbientVisualState state, {
+    bool simplified = false,
+  }) {
+    final injected = registeredModes.contains(state.mode)
+        ? ambientBuilder?.call(context, state)
+        : null;
+    if (injected != null) return injected;
+    if (state.mode == NeomAmbientVisualMode.mandala) return null;
+    if (state.mode.isBuiltIn) {
+      return NeomReactiveVisualCanvas(state: state, simplified: simplified);
+    }
+    return null;
   }
 
   static List<NeomAmbientVisualMode> get availableModes => [
