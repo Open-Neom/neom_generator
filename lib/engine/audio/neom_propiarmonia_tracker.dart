@@ -25,6 +25,14 @@ class NeomPropiarmoniaSnapshot {
   final double detectedVocalHz;
   final double harmonicResonance;
 
+  /// Acoustic breathing cadence estimated from the same microphone PCM stream
+  /// by isolating aperiodic airflow bursts (`160–4200 Hz` ZCR, low periodicity)
+  /// from voiced OM chanting. Works best with earbuds/headset mics near mouth.
+  final double detectedBreathRpm;
+  final int detectedBreathCount;
+  final double breathConfidence;
+  final bool isBreathActive;
+
   const NeomPropiarmoniaSnapshot({
     this.isTracking = false,
     this.isOmmingNow = false,
@@ -36,6 +44,10 @@ class NeomPropiarmoniaSnapshot {
     this.liveRms = 0.0,
     this.detectedVocalHz = 0.0,
     this.harmonicResonance = 0.0,
+    this.detectedBreathRpm = 0.0,
+    this.detectedBreathCount = 0,
+    this.breathConfidence = 0.0,
+    this.isBreathActive = false,
   });
 
   /// Fraction of the tracked meditation spent actively Omming (`0.0..1.0`).
@@ -48,6 +60,10 @@ class NeomPropiarmoniaSnapshot {
   /// silent sessions are never cluttered with zero Omming records.
   bool get hasOmmingActivity =>
       totalOmmingSeconds >= 1.0 || ommingPhraseCount > 0;
+
+  /// True when acoustic breathing cadence has sufficient periodic confidence.
+  bool get hasBreathActivity =>
+      detectedBreathRpm >= 4.0 && breathConfidence >= 0.30;
 
   int get ommingPercent => (ommingRatio * 100).round();
 
@@ -97,6 +113,10 @@ class NeomPropiarmoniaAnalyzer {
   final List<double> _pitchWindow = [];
   static const int _maxPitchWindow = 2048;
 
+  // Parallel acoustic breathing cadence estimator (zero extra mic streams).
+  final NeomAcousticBreathEstimator breathEstimator =
+      NeomAcousticBreathEstimator();
+
   void reset() {
     _noiseFloor = 0.010;
     _voicedAccum = 0.0;
@@ -113,6 +133,7 @@ class NeomPropiarmoniaAnalyzer {
     _harmonicSum = 0.0;
     _harmonicSamples = 0;
     _pitchWindow.clear();
+    breathEstimator.reset();
   }
 
   /// Feed a mono signed 16-bit little-endian PCM chunk.
@@ -150,11 +171,14 @@ class NeomPropiarmoniaAnalyzer {
     _sessionSeconds += dt;
 
     double sumSq = 0.0;
+    double diffSq = 0.0;
     int zeroCrossings = 0;
     double prev = samples[0];
     for (int i = 0; i < samples.length; i++) {
       final s = samples[i];
       sumSq += s * s;
+      final d = s - prev;
+      diffSq += d * d;
       if ((s >= 0.0 && prev < 0.0) || (s < 0.0 && prev >= 0.0)) {
         zeroCrossings++;
       }
@@ -162,6 +186,7 @@ class NeomPropiarmoniaAnalyzer {
     }
 
     final rms = sqrt(sumSq / samples.length);
+    final airflowRms = sqrt(diffSq / samples.length);
     _liveRms = (_liveRms * 0.65 + (rms * 3.8).clamp(0.0, 1.0) * 0.35);
 
     // Zero-crossing effective frequency: pure/voiced OM chanting sits low
@@ -194,6 +219,16 @@ class NeomPropiarmoniaAnalyzer {
       // Gently adapt ambient floor during quiet frames
       _noiseFloor = (_noiseFloor * 0.96 + rms * 0.04).clamp(0.004, 0.06);
     }
+
+    // Feed parallel acoustic breath estimator using pre-emphasized airflow energy.
+    breathEstimator.processFrame(
+      dtSeconds: dt,
+      rms: rms,
+      airflowRms: airflowRms,
+      zcrHz: zcrHz,
+      periodicity: periodicity,
+      isVoicedFrame: isVoicedFrame,
+    );
 
     if (isVoicedFrame) {
       _silenceAccum = 0.0;
@@ -331,7 +366,243 @@ class NeomPropiarmoniaAnalyzer {
       harmonicResonance: _harmonicSamples > 0
           ? (_harmonicSum / _harmonicSamples).clamp(0.0, 1.0)
           : 0.0,
+      detectedBreathRpm: breathEstimator.detectedRpm,
+      detectedBreathCount: breathEstimator.detectedCount,
+      breathConfidence: breathEstimator.confidence,
+      isBreathActive: isTracking && breathEstimator.isBreathActive,
     );
+  }
+}
+
+/// Pure-Dart acoustic breathing cadence estimator piggybacking on the existing
+/// Propiarmonía microphone PCM stream (zero extra permissions).
+///
+/// Separates turbulent breath airflow (high pre-emphasis difference energy,
+/// mid/high ZCR, low tonal periodicity) from voiced OM chanting and low-Hz
+/// pure binaural sine speaker bleed, then estimates breathing RPM (`4–24 RPM`)
+/// via normalized envelope autocorrelation with strict noise rejection.
+class NeomAcousticBreathEstimator {
+  static const double _sampleHz = 10.0;
+  static const double _bucketDt = 1.0 / _sampleHz;
+  static const int _maxBufferLen = 320; // 32 s @ 10 Hz
+  static const int _minLag = 24; // 2.4 s -> 25 RPM max
+  static const int _maxLag = 150; // 15.0 s -> 4 RPM min
+
+  final List<double> _envBuffer = [];
+  double _airFloor = 0.004;
+  double _bucketAccum = 0.0;
+  double _bucketSum = 0.0;
+  int _bucketCount = 0;
+
+  double _rpm = 0.0;
+  double _confidence = 0.0;
+  int _count = 0;
+  bool _active = false;
+  double _activeAccum = 0.0;
+  bool _countedBurst = false;
+  double _elapsedSeconds = 0.0;
+  double _lastBurstEnd = -10.0;
+  int _evalCounter = 0;
+
+  double get detectedRpm => _rpm;
+  double get confidence => _confidence;
+  int get detectedCount => _count;
+  bool get isBreathActive => _active;
+
+  void reset() {
+    _envBuffer.clear();
+    _airFloor = 0.004;
+    _bucketAccum = 0.0;
+    _bucketSum = 0.0;
+    _bucketCount = 0;
+    _rpm = 0.0;
+    _confidence = 0.0;
+    _count = 0;
+    _active = false;
+    _activeAccum = 0.0;
+    _countedBurst = false;
+    _elapsedSeconds = 0.0;
+    _lastBurstEnd = -10.0;
+    _evalCounter = 0;
+  }
+
+  void processFrame({
+    required double dtSeconds,
+    required double rms,
+    required double airflowRms,
+    required double zcrHz,
+    required double periodicity,
+    required bool isVoicedFrame,
+  }) {
+    if (dtSeconds <= 0 || dtSeconds > 1.0) return;
+    _elapsedSeconds += dtSeconds;
+
+    // Turbulent breath airflow has mid-to-high ZCR and low periodicity.
+    // Pure low-Hz speaker sine bleed has low airflowRms/rms ratio & low ZCR.
+    final isTurbulentBand =
+        !isVoicedFrame &&
+        periodicity < 0.36 &&
+        zcrHz >= 160.0 &&
+        zcrHz <= 4600.0 &&
+        rms < 0.48;
+
+    // Gently track quiet ambient airflow floor when energy is close to baseline.
+    if (airflowRms < _airFloor * 1.45) {
+      _airFloor = (_airFloor * 0.96 + airflowRms * 0.04).clamp(0.001, 0.08);
+    }
+
+    final excess = isTurbulentBand
+        ? max(0.0, airflowRms - _airFloor * 1.15)
+        : 0.0;
+
+    _bucketAccum += dtSeconds;
+    _bucketSum += excess;
+    _bucketCount++;
+
+    while (_bucketAccum >= _bucketDt) {
+      _bucketAccum -= _bucketDt;
+      final avg = _bucketCount > 0 ? _bucketSum / _bucketCount : excess;
+      _pushEnvelopeSample(avg);
+      _bucketSum = avg;
+      _bucketCount = 1;
+    }
+  }
+
+  void _pushEnvelopeSample(double val) {
+    _envBuffer.add(val);
+    if (_envBuffer.length > _maxBufferLen) {
+      _envBuffer.removeAt(0);
+    }
+    final n = _envBuffer.length;
+    final smoothed = n >= 3
+        ? (_envBuffer[n - 1] + _envBuffer[n - 2] + _envBuffer[n - 3]) / 3.0
+        : val;
+
+    // Adaptive burst detection for breath cycle count.
+    final win = min(n, 120);
+    double sum = 0.0;
+    double sumSq = 0.0;
+    for (int i = n - win; i < n; i++) {
+      final v = _envBuffer[i];
+      sum += v;
+      sumSq += v * v;
+    }
+    final mean = win > 0 ? sum / win : 0.0;
+    final stdDev =
+        win > 0 ? sqrt(max(0.0, (sumSq / win) - mean * mean)) : 0.0;
+
+    final burstThreshold = max(0.0032, mean + stdDev * 0.45);
+    if (smoothed >= burstThreshold) {
+      _active = true;
+      _activeAccum += _bucketDt;
+      if (!_countedBurst &&
+          _activeAccum >= 0.28 &&
+          (_elapsedSeconds - _lastBurstEnd) >= 2.0) {
+        _countedBurst = true;
+        _count++;
+        _lastBurstEnd = _elapsedSeconds;
+      }
+    } else {
+      _active = false;
+      _activeAccum = 0.0;
+      _countedBurst = false;
+    }
+
+    _evalCounter++;
+    if (_evalCounter >= 5 && n >= 90) {
+      _evalCounter = 0;
+      _estimateCadence();
+    }
+  }
+
+  void _estimateCadence() {
+    final n = _envBuffer.length;
+    if (n < 90) return;
+
+    // Smooth with 3-tap moving average and subtract rolling mean.
+    final smooth = Float64List(n);
+    double mean = 0.0;
+    for (int i = 0; i < n; i++) {
+      final prev = i > 0 ? _envBuffer[i - 1] : _envBuffer[i];
+      final next = i < n - 1 ? _envBuffer[i + 1] : _envBuffer[i];
+      final v = (prev + _envBuffer[i] + next) / 3.0;
+      smooth[i] = v;
+      mean += v;
+    }
+    mean /= n;
+
+    double energy = 0.0;
+    for (int i = 0; i < n; i++) {
+      smooth[i] -= mean;
+      energy += smooth[i] * smooth[i];
+    }
+
+    final rms = sqrt(energy / n);
+    // Reject near-silent or steady flat white noise (tiny envelope modulation).
+    if (rms < 0.0014 || mean < 0.0008) {
+      _confidence *= 0.80;
+      return;
+    }
+
+    final maxLag = min(_maxLag, n ~/ 2);
+    if (maxLag <= _minLag + 2) return;
+
+    final corrs = Float64List(maxLag + 1);
+    double globalBest = 0.0;
+    int globalBestLag = 0;
+
+    for (int lag = _minLag; lag <= maxLag; lag++) {
+      final len = n - lag;
+      double num = 0.0;
+      double denA = 0.0;
+      double denB = 0.0;
+      for (int i = 0; i < len; i++) {
+        final a = smooth[i];
+        final b = smooth[i + lag];
+        num += a * b;
+        denA += a * a;
+        denB += b * b;
+      }
+      final den = sqrt(denA * denB);
+      final c = den > 1e-9 ? (num / den) : 0.0;
+      corrs[lag] = c;
+      if (c > globalBest) {
+        globalBest = c;
+        globalBestLag = lag;
+      }
+    }
+
+    if (globalBest < 0.32 || globalBestLag <= 0) {
+      _confidence = max(0.0, globalBest.clamp(0.0, 1.0));
+      return;
+    }
+
+    int chosenLag = globalBestLag;
+    double chosenCorr = globalBest;
+    final acceptFloor = max(0.32, globalBest * 0.84);
+    for (int lag = _minLag + 1; lag < maxLag; lag++) {
+      final c = corrs[lag];
+      if (c >= acceptFloor && c >= corrs[lag - 1] && c >= corrs[lag + 1]) {
+        chosenLag = lag;
+        chosenCorr = c;
+        break;
+      }
+    }
+
+    double refinedLag = chosenLag.toDouble();
+    if (chosenLag > _minLag && chosenLag < maxLag) {
+      final y0 = corrs[chosenLag - 1];
+      final y1 = corrs[chosenLag];
+      final y2 = corrs[chosenLag + 1];
+      final denom = 2.0 * (y0 - 2.0 * y1 + y2);
+      if (denom.abs() > 1e-6) {
+        refinedLag += ((y0 - y2) / denom).clamp(-0.5, 0.5);
+      }
+    }
+
+    final rawRpm = (60.0 / (refinedLag * _bucketDt)).clamp(4.0, 25.0);
+    _rpm = _rpm <= 0.0 ? rawRpm : (_rpm * 0.72 + rawRpm * 0.28);
+    _confidence = chosenCorr.clamp(0.0, 1.0);
   }
 }
 

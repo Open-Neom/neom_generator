@@ -22,6 +22,7 @@ import 'package:neom_core/domain/model/neom/neom_chamber_preset.dart';
 import 'package:neom_core/domain/model/neom/neom_frequency.dart';
 import 'package:neom_core/domain/model/neom/neom_neuro_state.dart';
 import 'package:neom_core/domain/model/neom/neom_parameter.dart';
+import 'package:neom_core/domain/model/neom/neom_session_post_data.dart';
 import 'package:neom_core/domain/model/qr_scan_models.dart';
 import 'package:neom_core/domain/repository/chamber_repository.dart';
 import 'package:neom_core/domain/use_cases/frequency_service.dart';
@@ -57,6 +58,8 @@ import '../domain/use_cases/neom_generator_service.dart';
 import '../engine/audio/neom_propiarmonia_tracker.dart';
 import '../engine/audio/neom_voice_capture.dart';
 import '../engine/audio/neom_voice_pitch_measurement.dart' show decodeMonoPcm16;
+import '../engine/breath/neom_optical_breath_analyzer.dart';
+import '../engine/breath/neom_optical_breath_capture.dart';
 import '../engine/incienso_synthesis_state.dart';
 import '../engine/neom_breath_engine.dart';
 import '../engine/neom_frequency_painter_engine.dart';
@@ -259,6 +262,96 @@ class NeomGeneratorController extends SintController
   final Rx<NeomPropiarmoniaSnapshot> propiarmoniaSnapshot =
       const NeomPropiarmoniaSnapshot().obs;
   final RxBool isTrackingOmming = false.obs;
+
+  // Optical Webcam Breathing Sensor — 100% local in-RAM torso motion estimator
+  final NeomOpticalBreathTracker opticalBreathTracker =
+      NeomOpticalBreathTracker();
+  final Rx<NeomOpticalBreathSnapshot> opticalBreathSnapshot =
+      const NeomOpticalBreathSnapshot().obs;
+  final RxBool opticalBreathEnabled = false.obs;
+  final RxString opticalBreathError = ''.obs;
+
+  /// Fused real-time breathing rate (`RPM`) preferring whichever active sensor
+  /// (webcam optical chest motion or mic/earbuds airflow) has higher confidence.
+  double get activeBreathRpm {
+    final opt = opticalBreathSnapshot.value;
+    final mic = propiarmoniaSnapshot.value;
+    final optOk = opt.hasBreathActivity;
+    final micOk = mic.hasBreathActivity;
+    if (optOk && micOk) {
+      return opt.confidence >= mic.breathConfidence
+          ? opt.detectedBreathRpm
+          : mic.detectedBreathRpm;
+    }
+    if (optOk) return opt.detectedBreathRpm;
+    if (micOk) return mic.detectedBreathRpm;
+    return 0.0;
+  }
+
+  int get activeBreathCount {
+    final opt = opticalBreathSnapshot.value;
+    final mic = propiarmoniaSnapshot.value;
+    return max(opt.detectedBreathCount, mic.detectedBreathCount);
+  }
+
+  double get activeBreathConfidence {
+    final opt = opticalBreathSnapshot.value;
+    final mic = propiarmoniaSnapshot.value;
+    return max(
+      opt.hasBreathActivity ? opt.confidence : 0.0,
+      mic.hasBreathActivity ? mic.breathConfidence : 0.0,
+    );
+  }
+
+  String get activeBreathSensorSource {
+    final optOk = opticalBreathSnapshot.value.hasBreathActivity;
+    final micOk = propiarmoniaSnapshot.value.hasBreathActivity;
+    if (optOk && micOk) return 'mic+webcam';
+    if (optOk) return 'webcam';
+    if (micOk) return 'mic';
+    return '';
+  }
+
+  Future<void> toggleOpticalBreath() async {
+    if (opticalBreathEnabled.value || opticalBreathTracker.isTracking) {
+      await stopOpticalBreath();
+    } else {
+      await startOpticalBreath();
+    }
+  }
+
+  Future<void> startOpticalBreath({bool resetMetrics = true}) async {
+    if (_isDisposed) return;
+    opticalBreathError.value = '';
+    opticalBreathTracker.onUpdate = (snap) {
+      if (_isDisposed) return;
+      opticalBreathSnapshot.value = snap;
+    };
+    try {
+      await opticalBreathTracker.start(resetMetrics: resetMetrics);
+      if (!_isDisposed) {
+        opticalBreathEnabled.value = true;
+        opticalBreathSnapshot.value = opticalBreathTracker.snapshot;
+      }
+    } catch (e, st) {
+      opticalBreathEnabled.value = false;
+      opticalBreathError.value = e.toString();
+      NeomErrorLogger.recordError(
+        e,
+        st,
+        module: 'neom_generator',
+        operation: 'startOpticalBreath',
+      );
+    }
+  }
+
+  Future<void> stopOpticalBreath() async {
+    opticalBreathEnabled.value = false;
+    final snap = await opticalBreathTracker.stop();
+    if (!_isDisposed) {
+      opticalBreathSnapshot.value = snap;
+    }
+  }
   int _voiceRequest = 0;
   bool _recorderOpened = false;
   bool _voiceStarting = false;
@@ -296,6 +389,7 @@ class NeomGeneratorController extends SintController
   /// The actively loaded incienso preset (null if free exploration).
   Incienso? _activeIncienso;
   Incienso? get activeIncienso => _activeIncienso;
+  final RxInt activeInciensoRevision = 0.obs;
 
   final RxInt freeSessionMinutes = 0.obs;
   final RxBool focusMode = false.obs;
@@ -338,6 +432,46 @@ class NeomGeneratorController extends SintController
     return Duration(microseconds: (frames * 1000000 / 44100).round());
   }
 
+  /// Total configured duration for an active Incienso or timed free session,
+  /// or `null` when exploring freely without a timer.
+  Duration? get incenseTotalDuration {
+    if (_activeIncienso != null) {
+      final d = _activeIncienso!.effectiveDuration;
+      return d > Duration.zero ? d : null;
+    }
+    if (freeSessionMinutes.value > 0) {
+      return Duration(minutes: freeSessionMinutes.value);
+    }
+    return null;
+  }
+
+  bool get hasTimedIncenseSession => incenseTotalDuration != null;
+
+  /// Fractional consumption (`0.0..1.0`) of the active burning incense stick.
+  double get incenseProgress {
+    final total = incenseTotalDuration;
+    if (total == null || total.inMicroseconds <= 0) return 0.0;
+    final elapsedUs = _hasSessionClock ? sessionElapsed.inMicroseconds : 0;
+    return (elapsedUs / total.inMicroseconds).clamp(0.0, 1.0);
+  }
+
+  String get activeIncenseLabel {
+    final inc = _activeIncienso;
+    if (inc != null) {
+      final lang = Sint.locale?.languageCode ?? 'es';
+      final localized = (inc.names[lang] ??
+              inc.names['es'] ??
+              inc.names['en'] ??
+              (inc.names.isNotEmpty ? inc.names.values.first : ''))
+          .trim();
+      if (localized.isNotEmpty) return localized;
+    }
+    if (freeSessionMinutes.value > 0) {
+      return 'Incienso · ${freeSessionMinutes.value} min';
+    }
+    return '';
+  }
+
   void setFreeSessionMinutes(int minutes) {
     if (playbackRequested.value || channelCheckRunning.value) return;
     if ([0, 5, 10, 20, 30, 60].contains(minutes)) {
@@ -356,6 +490,7 @@ class NeomGeneratorController extends SintController
     await _playStopPreview(stop: true);
     if (_isDisposed || request != _loadRequest) return;
     _activeIncienso = null;
+    activeInciensoRevision.value++;
     _playback = null;
     _loadedInitialState = null;
     _hasSessionClock = false;
@@ -746,24 +881,38 @@ class NeomGeneratorController extends SintController
         currentBeat.value = 0;
       }
 
-      // Allow deep-tuning from a shared Timeline Session Card ("Sintonizar Hz")
+      // Allow deep-tuning or full template restoration from a shared Timeline
+      // Session Card ("Sintonizar sesión").
       final args = Sint.arguments;
       if (args is Map) {
-        final rawCarrier = args['carrierHz'];
-        if (rawCarrier is num && rawCarrier.isFinite) {
-          currentFreq.value = rawCarrier.toDouble().clamp(
-            NeomGeneratorConstants.frequencyMin,
-            isAdmin
-                ? NeomGeneratorConstants.frequencyMax
-                : NeomGeneratorConstants.frequencyLimit,
+        final rawTemplate = args['sessionTemplate'];
+        NeomSessionPostData? parsedTemplate;
+        if (rawTemplate is NeomSessionPostData) {
+          parsedTemplate = rawTemplate;
+        } else if (rawTemplate is Map) {
+          parsedTemplate = NeomSessionPostData.tryParseMap(
+            Map<String, dynamic>.from(rawTemplate),
           );
         }
-        final rawBeat = args['binauralBeatHz'];
-        if (rawBeat is num && rawBeat.isFinite) {
-          currentBeat.value = rawBeat.toDouble().clamp(
-            0.0,
-            NeomGeneratorConstants.binauralBeatMax,
-          );
+        if (parsedTemplate != null) {
+          applySessionPostTemplate(parsedTemplate);
+        } else {
+          final rawCarrier = args['carrierHz'];
+          if (rawCarrier is num && rawCarrier.isFinite) {
+            currentFreq.value = rawCarrier.toDouble().clamp(
+              NeomGeneratorConstants.frequencyMin,
+              isAdmin
+                  ? NeomGeneratorConstants.frequencyMax
+                  : NeomGeneratorConstants.frequencyLimit,
+            );
+          }
+          final rawBeat = args['binauralBeatHz'];
+          if (rawBeat is num && rawBeat.isFinite) {
+            currentBeat.value = rawBeat.toDouble().clamp(
+              0.0,
+              NeomGeneratorConstants.binauralBeatMax,
+            );
+          }
         }
       }
 
@@ -900,6 +1049,7 @@ class NeomGeneratorController extends SintController
     }
     unawaited(_voiceCapture.dispose());
     unawaited(propiarmoniaTracker.dispose());
+    unawaited(opticalBreathTracker.dispose());
     // The engine singleton stays reusable. Navigation keeps this controller
     // alive; actual controller teardown stops its output and pending work.
 
@@ -1222,6 +1372,43 @@ class NeomGeneratorController extends SintController
   ///   'frequencyR' → right channel frequency
   ///   'mode' → 'multi' enables 3-oscillator mode
   void _loadFromMapArguments(Map<String, dynamic> args) {
+    final rawTemplate = args['sessionTemplate'];
+    NeomSessionPostData? parsedTemplate;
+    if (rawTemplate is NeomSessionPostData) {
+      parsedTemplate = rawTemplate;
+    } else if (rawTemplate is Map) {
+      parsedTemplate = NeomSessionPostData.tryParseMap(
+        Map<String, dynamic>.from(rawTemplate),
+      );
+    }
+    if (parsedTemplate != null) {
+      applySessionPostTemplate(parsedTemplate);
+      return;
+    }
+
+    final rawCarrier = args['carrierHz'];
+    final rawBeat = args['binauralBeatHz'];
+    if (rawCarrier is num && rawCarrier.isFinite) {
+      final clamped = rawCarrier.toDouble().clamp(
+        NeomGeneratorConstants.frequencyMin,
+        isAdmin
+            ? NeomGeneratorConstants.frequencyMax
+            : NeomGeneratorConstants.frequencyLimit,
+      );
+      currentFreq.value = clamped;
+      _sineEngine.frequency = clamped;
+      chamberPreset.mainFrequency ??= NeomFrequency();
+      chamberPreset.mainFrequency!.frequency = clamped;
+    }
+    if (rawBeat is num && rawBeat.isFinite) {
+      final clampedBeat = rawBeat.toDouble().clamp(
+        0.0,
+        NeomGeneratorConstants.binauralBeatMax,
+      );
+      currentBeat.value = clampedBeat;
+      _sineEngine.beat = clampedBeat;
+    }
+
     final freq = (args['frequency'] as num?)?.toDouble();
     final freqL = (args['frequencyL'] as num?)?.toDouble();
     final freqR = (args['frequencyR'] as num?)?.toDouble();
@@ -1873,6 +2060,7 @@ class NeomGeneratorController extends SintController
       // overwrite the detected root at frame zero or at its next keyframe.
       ++_loadRequest;
       _activeIncienso = null;
+      activeInciensoRevision.value++;
       _playback = null;
       _loadedInitialState = null;
       _hasSessionClock = false;
@@ -2215,6 +2403,7 @@ class NeomGeneratorController extends SintController
       await _playStopPreview(stop: true);
       if (load != _loadRequest || _isDisposed) return;
       _activeIncienso = incienso;
+      activeInciensoRevision.value++;
       _hasSessionClock = false;
       _playback = playback;
       currentOctave.value = 0;
@@ -2398,6 +2587,7 @@ class NeomGeneratorController extends SintController
       await _playStopPreview(stop: true);
       if (_isDisposed || request != _loadRequest) return;
       _activeIncienso = null;
+      activeInciensoRevision.value++;
       _hasSessionClock = false;
       _playback = null;
       _loadedInitialState = null;
@@ -2807,6 +2997,126 @@ class NeomGeneratorController extends SintController
     ambientSparkleEnabled.value = template.enableSparkle;
     _syncAmbientSoundscapeLayers();
     setAutoJourney(template.enableAutoJourney);
+  }
+
+  /// Restores a complete shared Timeline session (`PostType.neomSession`) into
+  /// Cámara Neom — carrier frequency, binaural beat, living visual scene,
+  /// sacred symbol & aura palette, active real-time sound layers, neuro state,
+  /// and auto-journey mode.
+  void applySessionPostTemplate(NeomSessionPostData data) {
+    final maxHz = isAdmin
+        ? NeomGeneratorConstants.frequencyMax
+        : NeomGeneratorConstants.frequencyLimit;
+    final clampedFreq = data.frequencyHz.isFinite
+        ? data.frequencyHz.clamp(NeomGeneratorConstants.frequencyMin, maxHz)
+        : NeomGeneratorConstants.defaultFrequency;
+    final clampedBeat = data.beatHz.isFinite
+        ? data.beatHz.clamp(0.0, NeomGeneratorConstants.binauralBeatMax)
+        : 0.0;
+
+    currentFreq.value = clampedFreq;
+    _sineEngine.frequency = clampedFreq;
+    chamberPreset.mainFrequency ??= NeomFrequency();
+    chamberPreset.mainFrequency!.frequency = clampedFreq;
+
+    currentBeat.value = clampedBeat;
+    _sineEngine.beat = clampedBeat;
+
+    if (data.neuroState.isNotEmpty) {
+      for (final state in NeomNeuroState.values) {
+        if (state.name == data.neuroState) {
+          neuroState.value = state;
+          break;
+        }
+      }
+    }
+
+    if (data.visualModeKey.isNotEmpty) {
+      if (data.visualModeKey == 'cybernetic') {
+        setCenterVisualMode(null);
+      } else {
+        for (final mode in NeomAmbientVisualMode.values) {
+          if (mode.name == data.visualModeKey) {
+            setCenterVisualMode(mode);
+            break;
+          }
+        }
+      }
+    }
+
+    if (data.symbolPresetId.isNotEmpty &&
+        NeomSoundscapeCatalog.byId(data.symbolPresetId) != null) {
+      centerPortalPresetId.value = data.symbolPresetId;
+    }
+    useCustomCenterSymbol.value = data.useCustomSymbol;
+
+    if (data.hasFullTemplate) {
+      ambientOmmingEnabled.value = false;
+      ambientAirEnabled.value = false;
+      ambientInstrumentEnabled.value = false;
+      ambientHarmonicEnabled.value = false;
+      ambientPulseEnabled.value = false;
+      ambientSparkleEnabled.value = false;
+
+      for (final token in data.soundLayerKeys) {
+        final sep = token.indexOf(':');
+        if (sep <= 0 || sep >= token.length - 1) continue;
+        final kind = token.substring(0, sep);
+        final name = token.substring(sep + 1);
+        switch (kind) {
+          case 'om':
+            for (final v in NeomMantraVoice.values) {
+              if (v.name == name && v != NeomMantraVoice.none) {
+                ambientMantra.value = v;
+                ambientOmmingEnabled.value = true;
+                break;
+              }
+            }
+          case 'air':
+            for (final v in NeomAtmosphereType.values) {
+              if (v.name == name && v != NeomAtmosphereType.none) {
+                ambientAtmosphere.value = v;
+                ambientAirEnabled.value = true;
+                break;
+              }
+            }
+          case 'inst':
+            for (final v in NeomInstrumentType.values) {
+              if (v.name == name && v != NeomInstrumentType.none) {
+                ambientInstrument.value = v;
+                ambientInstrumentEnabled.value = true;
+                break;
+              }
+            }
+          case 'harm':
+            for (final v in NeomHarmonicPadType.values) {
+              if (v.name == name && v != NeomHarmonicPadType.none) {
+                ambientHarmonic.value = v;
+                ambientHarmonicEnabled.value = true;
+                break;
+              }
+            }
+          case 'pulse':
+            for (final v in NeomOrganicPulseType.values) {
+              if (v.name == name && v != NeomOrganicPulseType.none) {
+                ambientPulse.value = v;
+                ambientPulseEnabled.value = true;
+                break;
+              }
+            }
+          case 'sparkle':
+            for (final v in NeomSparkleLayerType.values) {
+              if (v.name == name && v != NeomSparkleLayerType.none) {
+                ambientSparkle.value = v;
+                ambientSparkleEnabled.value = true;
+                break;
+              }
+            }
+        }
+      }
+      _syncAmbientSoundscapeLayers();
+      setAutoJourney(data.autoJourney);
+    }
   }
 
   void setCenterVisualMode(NeomAmbientVisualMode? mode) {

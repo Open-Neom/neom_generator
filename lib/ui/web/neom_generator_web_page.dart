@@ -36,6 +36,7 @@ import '../widgets/chamber_practice_tools.dart';
 import '../widgets/chamber_propiarmonia_and_experiences_bar.dart';
 import '../widgets/chamber_settings_sheet.dart';
 import '../widgets/generator_widgets.dart';
+import '../widgets/neom_burning_incense_widget.dart';
 import '../widgets/oscilloscope_note_badge.dart';
 import '../widgets/signal_paint.dart';
 import '../widgets/visual_animation.dart';
@@ -483,6 +484,7 @@ class NeomGeneratorWebPage extends StatelessWidget {
             _buildBinauralBeatPainter(),
             const SizedBox(height: 5),
             _buildSlidersAndOctaveRow(context),
+            NeomBurningIncenseWidget(controller: controller),
             ChamberPropiarmoniaBar(controller: controller, compact: true),
             const SizedBox(height: 5),
             Wrap(

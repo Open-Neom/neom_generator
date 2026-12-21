@@ -89,11 +89,26 @@ class ChamberPropiarmoniaBar extends StatelessWidget {
       final snap = snapRx.value;
       final singing = snap.isOmmingNow;
       final hasOmming = snap.hasOmmingActivity;
+
+      bool opticalOn = false;
+      bool opticalSupported = false;
+      double breathRpm = 0.0;
+      bool breathingNow = false;
+      try {
+        opticalOn = controller.opticalBreathEnabled.value;
+        opticalSupported = controller.opticalBreathTracker.isSupported;
+        final optSnap = controller.opticalBreathSnapshot.value;
+        breathRpm = controller.activeBreathRpm;
+        breathingNow = snap.isBreathActive || optSnap.isInhaling;
+      } catch (_) {}
+
       final accent = singing
           ? const Color(0xFF00E676)
-          : tracking
-              ? const Color(0xFF5CE1E6)
-              : const Color(0xFF80CBC4);
+          : opticalOn && breathRpm >= 4.0
+              ? const Color(0xFF4FC3F7)
+              : tracking
+                  ? const Color(0xFF5CE1E6)
+                  : const Color(0xFF80CBC4);
 
       return AnimatedContainer(
         duration: const Duration(milliseconds: 220),
@@ -166,6 +181,67 @@ class ChamberPropiarmoniaBar extends StatelessWidget {
                 ],
               ),
             ),
+            if (breathRpm >= 4.0) ...[
+              Container(
+                key: const ValueKey('chamber-live-breath-pill'),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF4FC3F7)
+                      .withValues(alpha: breathingNow ? 0.24 : 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: const Color(0xFF4FC3F7).withValues(alpha: 0.55),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.air_rounded,
+                      size: 11.5,
+                      color: Color(0xFF81D4FA),
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      '${breathRpm.toStringAsFixed(1)} rpm',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontFamily: 'Courier',
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 4),
+            ],
+            if (opticalSupported)
+              Tooltip(
+                message: opticalOn
+                    ? (isEs
+                          ? 'Detener respiración por webcam (local)'
+                          : 'Stop webcam breathing sensor (local)')
+                    : (isEs
+                          ? 'Medir respiración con webcam (100% local, sin grabar)'
+                          : 'Measure breathing via webcam (100% local, no recording)'),
+                child: IconButton(
+                  key: const ValueKey('chamber-optical-breath-toggle'),
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                  icon: Icon(
+                    opticalOn
+                        ? Icons.videocam_rounded
+                        : Icons.videocam_outlined,
+                    color: opticalOn
+                        ? const Color(0xFF4FC3F7)
+                        : Colors.white54,
+                    size: 15.5,
+                  ),
+                  onPressed: controller.toggleOpticalBreath,
+                ),
+              ),
             if (hasOmming && !tracking)
               IconButton(
                 tooltip: isEs ? 'Descartar medición' : 'Discard measurement',

@@ -18,6 +18,7 @@ import '../soundscape/neom_soundscape_visual_registry.dart';
 import 'chamber_center_portal.dart';
 import 'chamber_controls.dart';
 import 'chamber_post_session_invite_dialog.dart';
+import 'neom_burning_incense_widget.dart';
 import 'neom_sacred_glyph.dart';
 import 'visual_animation.dart';
 
@@ -640,6 +641,22 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
                       ),
                     ),
                   ),
+
+                // ── 3b. Subtle Vertical Burning Incense Stick (Right Margin) ──
+                Positioned(
+                  right: 14,
+                  top: 0,
+                  bottom: 0,
+                  child: Center(
+                    child: IgnorePointer(
+                      child: NeomBurningIncenseWidget(
+                        controller: controller,
+                        axis: Axis.vertical,
+                        showWhenFreePlaying: true,
+                      ),
+                    ),
+                  ),
+                ),
 
                 // ── 4. Whisper-Quiet Auto-Fading Top Bar (Zero Technical Chrome) ──
                 Positioned(

@@ -37,6 +37,7 @@ import 'widgets/chamber_propiarmonia_and_experiences_bar.dart';
 import 'widgets/chamber_settings_sheet.dart';
 import 'widgets/generator_widgets.dart';
 import 'widgets/incienso_review_modal.dart';
+import 'widgets/neom_burning_incense_widget.dart';
 import 'widgets/oscilloscope_note_badge.dart';
 import 'widgets/signal_paint.dart';
 import 'widgets/visual_animation.dart';
@@ -143,6 +144,7 @@ class NeomGeneratorPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 _volumeControl(controller),
+                NeomBurningIncenseWidget(controller: controller),
                 ChamberPracticeClock(controller: controller, compact: true),
                 const SizedBox(height: 4),
                 ChamberPracticeToolbar(controller: controller, compact: true),

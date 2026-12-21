@@ -103,36 +103,65 @@ class ChamberPostSessionInviteDialog extends StatefulWidget {
         : 0xFF64FFDA;
 
     final soundLayers = <String>[];
-    void tryAddLayer(bool Function() check, String Function() label) {
+    final soundLayerKeys = <String>[];
+    void tryAddLayer(
+      bool Function() check,
+      String Function() label,
+      String Function() keyToken,
+    ) {
       try {
-        if (check()) soundLayers.add(label());
+        if (check()) {
+          soundLayers.add(label());
+          soundLayerKeys.add(keyToken());
+        }
       } catch (_) {}
     }
 
     tryAddLayer(
       () => controller.ambientOmmingEnabled.value,
-      () => '${controller.ambientMantra.value.glyph} ${controller.ambientMantra.value.label}',
+      () =>
+          '${controller.ambientMantra.value.glyph} ${controller.ambientMantra.value.label}',
+      () => 'om:${controller.ambientMantra.value.name}',
     );
     tryAddLayer(
       () => controller.ambientAirEnabled.value,
       () => controller.ambientAtmosphere.value.label(locale),
+      () => 'air:${controller.ambientAtmosphere.value.name}',
     );
     tryAddLayer(
       () => controller.ambientInstrumentEnabled.value,
       () => controller.ambientInstrument.value.label(locale),
+      () => 'inst:${controller.ambientInstrument.value.name}',
     );
     tryAddLayer(
       () => controller.ambientHarmonicEnabled.value,
       () => controller.ambientHarmonic.value.label(locale),
+      () => 'harm:${controller.ambientHarmonic.value.name}',
     );
     tryAddLayer(
       () => controller.ambientPulseEnabled.value,
       () => controller.ambientPulse.value.label(locale),
+      () => 'pulse:${controller.ambientPulse.value.name}',
     );
     tryAddLayer(
       () => controller.ambientSparkleEnabled.value,
       () => controller.ambientSparkle.value.label(locale),
+      () => 'sparkle:${controller.ambientSparkle.value.name}',
     );
+
+    bool autoJourney = false;
+    try {
+      autoJourney = controller.autoJourneyEnabled.value;
+    } catch (_) {}
+
+    double detectedBreathRpm = 0.0;
+    int detectedBreathCount = 0;
+    String breathSensorSource = '';
+    try {
+      detectedBreathRpm = controller.activeBreathRpm;
+      detectedBreathCount = controller.activeBreathCount;
+      breathSensorSource = controller.activeBreathSensorSource;
+    } catch (_) {}
 
     final durationSec = elapsed.inSeconds.clamp(1, 86400);
     final achievements = NeomSessionPostData.computeAchievements(
@@ -145,6 +174,8 @@ class ChamberPostSessionInviteDialog extends StatefulWidget {
       vocalHarmonyPercent: vocalHarmonyPercent,
       breathCycles: breathCycles,
       soundLayers: soundLayers,
+      detectedBreathRpm: detectedBreathRpm,
+      detectedBreathCount: detectedBreathCount,
     );
 
     return NeomSessionPostData(
@@ -166,6 +197,14 @@ class ChamberPostSessionInviteDialog extends StatefulWidget {
       glowColorValue: glowColorValue,
       soundLayers: soundLayers,
       achievements: achievements,
+      visualModeKey: visualMode?.name ?? 'cybernetic',
+      symbolPresetId: preset.id,
+      useCustomSymbol: customSymbol,
+      soundLayerKeys: soundLayerKeys,
+      autoJourney: autoJourney,
+      detectedBreathRpm: detectedBreathRpm,
+      detectedBreathCount: detectedBreathCount,
+      breathSensorSource: breathSensorSource,
     );
   }
 

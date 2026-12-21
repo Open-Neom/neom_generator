@@ -38,6 +38,10 @@ void showChamberSettingsSheet(
               _safeBool(() => controller.showPerimeterWave.value, true);
           final autoOmmingOn =
               _safeBool(() => controller.autoMeasureOmming.value, true);
+          final opticalBreathOn =
+              _safeBool(() => controller.opticalBreathEnabled.value, false);
+          final opticalSupported =
+              _safeBool(() => controller.opticalBreathTracker.isSupported, false);
           final softOn = _safeBool(() => controller.softTransitions.value, true);
           final focusOn = _safeBool(() => controller.focusMode.value, false);
           final preferredVisual = _safeVisualMode(controller);
@@ -115,11 +119,11 @@ void showChamberSettingsSheet(
                 icon: Icons.self_improvement_rounded,
                 accent: const Color(0xFF5CE1E6),
                 title: isEs
-                    ? 'Medir Omming desde el inicio'
-                    : 'Measure Omming from start',
+                    ? 'Medir Omming y respiración (Mic)'
+                    : 'Measure Omming & breathing (Mic)',
                 subtitle: isEs
-                    ? 'Registra Propiarmonía al dar Play; si no cantas OM se descarta'
-                    : 'Tracks Propiarmonía on Play; discarded if silent',
+                    ? 'Registra Propiarmonía y cadencia respiratoria al dar Play (ideal con audífonos)'
+                    : 'Tracks Propiarmonía & breathing cadence on Play (best with earbuds)',
                 value: autoOmmingOn,
                 onChanged: (v) {
                   try {
@@ -127,6 +131,24 @@ void showChamberSettingsSheet(
                   } catch (_) {}
                 },
               ),
+              if (opticalSupported)
+                _settingSwitchTile(
+                  key: const ValueKey('chamber-setting-optical-breath'),
+                  icon: Icons.air_rounded,
+                  accent: const Color(0xFF4FC3F7),
+                  title: isEs
+                      ? 'Respiración por Webcam (óptica local)'
+                      : 'Webcam Breathing Sensor (local optical)',
+                  subtitle: isEs
+                      ? 'Mide tu ritmo respiratorio por movimiento del pecho en RAM · sin grabar ni subir video'
+                      : 'Estimates breathing rate from chest motion locally in RAM · never recorded or uploaded',
+                  value: opticalBreathOn,
+                  onChanged: (_) {
+                    try {
+                      controller.toggleOpticalBreath();
+                    } catch (_) {}
+                  },
+                ),
               _settingSwitchTile(
                 key: const ValueKey('chamber-setting-soft-transitions'),
                 icon: Icons.graphic_eq_rounded,
