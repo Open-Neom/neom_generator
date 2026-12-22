@@ -629,6 +629,40 @@ void main() {
       expect(find.byKey(const ValueKey('chamber-cinema-root-freq')), findsOneWidget);
       expect(find.byKey(const ValueKey('chamber-cinema-voice')), findsOneWidget);
       expect(find.byKey(const ValueKey('chamber-cinema-beat-freq')), findsOneWidget);
+      expect(find.byKey(const ValueKey('chamber-cinema-scenes-bar')), findsOneWidget);
+
+      // Verify 4-tier pyramid geometry at the bottom:
+      // Top bar keeps Mixer (left) and Salir (right), while bottom stacks:
+      // Tier 1 (Tuner) -> Tier 2 (Symbols) -> Tier 3 (Sound Layers + Play) -> Tier 4 (Visual Scenes).
+      final mixerRect = tester.getRect(
+        find.byKey(const ValueKey('chamber-cinema-mixer-toggle')),
+      );
+      final exitRect = tester.getRect(
+        find.byKey(const ValueKey('chamber-cinema-exit')),
+      );
+      final tunerRect = tester.getRect(
+        find.byKey(const ValueKey('chamber-cinema-tuner')),
+      );
+      final symbolRect = tester.getRect(
+        find.byKey(const ValueKey('cinema-symbol-om')),
+      );
+      final playRect = tester.getRect(
+        find.byKey(const ValueKey('chamber-cinema-play-toggle')),
+      );
+      final scenesBarRect = tester.getRect(
+        find.byKey(const ValueKey('chamber-cinema-scenes-bar')),
+      );
+      final mandalaSceneRect = tester.getRect(
+        find.byKey(const ValueKey('cinema-scene-mandala')),
+      );
+      expect(mixerRect.top, lessThan(80));
+      expect(exitRect.top, lessThan(80));
+      expect(tunerRect.bottom, lessThan(symbolRect.top));
+      expect(symbolRect.bottom, lessThan(playRect.top));
+      expect(playRect.bottom, lessThan(mandalaSceneRect.top));
+      expect(scenesBarRect.bottom, lessThanOrEqualTo(900));
+      expect(scenesBarRect.width, greaterThan(tunerRect.width));
+
       expect(find.byKey(const ValueKey('chamber-web-oscilloscope')), findsNothing);
       expect(find.byType(ChamberOctaveControl), findsNothing);
       expect(find.text('LISSAJOUS'), findsNothing);

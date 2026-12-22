@@ -802,7 +802,7 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
                   ),
                 ),
 
-                // ── 4. Centered Top Bar: Mixer (left) · Scenes (center) · Voz / Viaje / ॐ / Salir (right) ──
+                // ── 4. Minimal Top Bar: Mixer (left) · Voz / Viaje / ॐ / Salir (right) ──
                 Positioned(
                   top: 0,
                   left: 0,
@@ -835,54 +835,7 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
                                 active: _mixerOpen || activeLayerCount > 0,
                                 onTap: _toggleMixer,
                               ),
-                              const SizedBox(width: 8),
-                              // Center: Living visual scenes centered horizontally
-                              Expanded(
-                                child: Center(
-                                  child: SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        for (int i = 0;
-                                            i < cinemaModes.length;
-                                            i++)
-                                          Padding(
-                                            padding: EdgeInsets.only(
-                                              right: i == cinemaModes.length - 1
-                                                  ? 0
-                                                  : 6,
-                                            ),
-                                            child: _cinemaPill(
-                                              key: ValueKey(
-                                                'cinema-scene-${cinemaModes[i].name}',
-                                              ),
-                                              icon: cinemaModes[i].icon,
-                                              label: cinemaModes[i].label(
-                                                locale,
-                                              ),
-                                              accent:
-                                                  cinemaModes[i].accentColor,
-                                              active: mode == cinemaModes[i],
-                                              onTap: () {
-                                                _wakeHud();
-                                                _safeCall(
-                                                  () => controller
-                                                      .setCenterVisualMode(
-                                                        cinemaModes[i],
-                                                      ),
-                                                );
-                                              },
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
+                              const Spacer(),
                               // Right: Continuous Meditation Mic · Viaje · ॐ · Salir (far right)
                               _cinemaPill(
                                 key: const ValueKey('chamber-cinema-live-mic'),
@@ -1043,12 +996,12 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
                         vocalHarmony: vocalHarmony,
                         voiceSensitivity: voiceSensitivity,
                         maxWidth: min(334.0, viewSize.width - 28),
-                        maxHeight: (viewSize.height - 170).clamp(240.0, 500.0),
+                        maxHeight: (viewSize.height - 230).clamp(220.0, 460.0),
                       ),
                     ),
                   ),
 
-                // ── 5. Organic Bottom Dock (Frequency / Mic / Beat + Symbols + Sound Layers + Play) ──
+                // ── 5. Pyramid Bottom Dock (Tuner → Symbols → Sound Layers + Play → Living Visual Scenes) ──
                 Positioned(
                   left: 0,
                   right: 0,
@@ -1061,21 +1014,21 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
                       child: SafeArea(
                         top: false,
                         child: Container(
-                          padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
+                          padding: const EdgeInsets.fromLTRB(14, 18, 14, 12),
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: [
                                 Colors.transparent,
-                                Colors.black.withValues(alpha: 0.72),
+                                Colors.black.withValues(alpha: 0.76),
                               ],
                             ),
                           ),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              // Compact Translucent Frequency / Microphone / Binaural Tuner
+                              // Tier 1 (Apex): Compact Translucent Frequency / Microphone / Binaural Tuner
                               _buildImmersionTunerBar(
                                 context: context,
                                 isEs: isEs,
@@ -1085,9 +1038,9 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
                                 detectedHz: detectedHz,
                                 accent: customSymbol ? glow : AppColor.bondiBlue,
                               ),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 9),
 
-                              // Symbol & Color Aura orbs (OM first by default!)
+                              // Tier 2: Symbol & Color Aura orbs (OM first by default!)
                               SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
                                 child: Row(
@@ -1125,9 +1078,9 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
                                   ],
                                 ),
                               ),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 9),
 
-                              // 6 Gradual Sound Layers + Soft Play/Pause Orb
+                              // Tier 3: 6 Gradual Sound Layers + Soft Play/Pause Orb
                               Wrap(
                                 alignment: WrapAlignment.center,
                                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -1232,6 +1185,53 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
                                     },
                                   ),
                                 ],
+                              ),
+                              const SizedBox(height: 9),
+
+                              // Tier 4 (Base of Pyramid): All 12 Living Visual Scenes centered across full width
+                              Center(
+                                child: SingleChildScrollView(
+                                  key: const ValueKey(
+                                    'chamber-cinema-scenes-bar',
+                                  ),
+                                  scrollDirection: Axis.horizontal,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      for (int i = 0;
+                                          i < cinemaModes.length;
+                                          i++)
+                                        Padding(
+                                          padding: EdgeInsets.only(
+                                            right: i == cinemaModes.length - 1
+                                                ? 0
+                                                : 6,
+                                          ),
+                                          child: _cinemaPill(
+                                            key: ValueKey(
+                                              'cinema-scene-${cinemaModes[i].name}',
+                                            ),
+                                            icon: cinemaModes[i].icon,
+                                            label: cinemaModes[i].label(
+                                              locale,
+                                            ),
+                                            accent: cinemaModes[i].accentColor,
+                                            active: mode == cinemaModes[i],
+                                            onTap: () {
+                                              _wakeHud();
+                                              _safeCall(
+                                                () => controller
+                                                    .setCenterVisualMode(
+                                                      cinemaModes[i],
+                                                    ),
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ],
                           ),
