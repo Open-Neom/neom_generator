@@ -338,8 +338,8 @@ class _ChamberPostSessionInviteDialogState
           setState(() {
             _publishing = false;
             _errorText = isEs
-                ? 'Inicia sesión para compartir tu sesión en el Timeline.'
-                : 'Sign in to share your session to the Timeline.';
+                ? 'Inicia sesión para compartir tu sesión en Inicio.'
+                : 'Sign in to share your session to Home.';
           });
         }
       } catch (e, st) {
@@ -429,8 +429,8 @@ class _ChamberPostSessionInviteDialogState
                           ),
                           Text(
                             isEs
-                                ? 'Comparte tus logros y sensaciones en el Timeline'
-                                : 'Share your milestones & notes on the Timeline',
+                                ? 'Comparte tus logros y sensaciones en Inicio'
+                                : 'Share your milestones & notes on Home',
                             style: const TextStyle(
                               color: Colors.white60,
                               fontSize: 11.5,
@@ -625,7 +625,7 @@ class _ChamberPostSessionInviteDialogState
                       ),
                       icon: const Icon(Icons.explore_rounded, size: 15),
                       label: Text(
-                        isEs ? 'Ver Timeline' : 'View Timeline',
+                        isEs ? 'Ver Inicio' : 'View Home',
                         style: const TextStyle(fontSize: 12),
                       ),
                     ),

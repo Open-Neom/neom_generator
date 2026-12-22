@@ -214,9 +214,11 @@ class NeomGeneratorWebPage extends StatelessWidget {
               ),
               label: largeText
                   ? const SizedBox.shrink()
-                  : const Text(
-                      'Timeline',
-                      style: TextStyle(
+                  : Text(
+                      (Sint.locale?.languageCode ?? 'es') == 'es'
+                          ? 'Inicio'
+                          : 'Home',
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
