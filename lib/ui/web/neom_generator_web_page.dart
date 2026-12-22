@@ -27,6 +27,7 @@ import '../panels/neom_modulation_control_panel.dart';
 import '../panels/neom_neuro_state_control_panel.dart';
 import '../panels/neom_spatial_control_panel.dart';
 import '../widgets/camara_neom_tutorial.dart';
+import '../widgets/chamber_catalog_modal.dart';
 import '../widgets/chamber_center_portal.dart';
 import '../widgets/chamber_cinema_view.dart';
 import '../widgets/chamber_controls.dart';
@@ -1289,6 +1290,11 @@ class _ChamberControlDeckState extends State<_ChamberControlDeck> {
                       ],
                     ),
             ),
+          ),
+          const SizedBox(height: 8),
+          ChamberCatalogLauncherDock(
+            controller: Sint.find<NeomGeneratorController>(),
+            compact: true,
           ),
         ],
       ),

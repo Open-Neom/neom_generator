@@ -28,6 +28,7 @@ import 'panels/neom_neuro_state_control_panel.dart';
 import 'panels/neom_spatial_control_panel.dart';
 import 'web/neom_generator_web_page.dart';
 import 'widgets/camara_neom_tutorial.dart';
+import 'widgets/chamber_catalog_modal.dart';
 import 'widgets/chamber_center_portal.dart';
 import 'widgets/chamber_cinema_view.dart';
 import 'widgets/chamber_controls.dart';
@@ -149,6 +150,8 @@ class NeomGeneratorPage extends StatelessWidget {
                 const SizedBox(height: 4),
                 ChamberPracticeToolbar(controller: controller, compact: true),
                 ChamberPropiarmoniaBar(controller: controller, compact: true),
+                const SizedBox(height: 6),
+                ChamberCatalogLauncherDock(controller: controller),
                 ChamberExperiencesSpotlight(controller: controller),
                 const SizedBox(height: 4),
                 _experiences(controller),
