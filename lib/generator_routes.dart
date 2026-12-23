@@ -14,6 +14,7 @@ import 'ui/soundscape/neom_soundscape_catalog_page.dart'
     deferred as soundscape_catalog;
 import 'ui/soundscape/neom_soundscape_player_page.dart'
     deferred as soundscape_player;
+import 'ui/stage/neom_stage_receiver_page.dart' deferred as stage_receiver;
 
 class GeneratorRoutes {
   static final List<SintPage<dynamic>> routes = [
@@ -87,6 +88,22 @@ class GeneratorRoutes {
       page: () => DeferredLoader(
         soundscape_player.loadLibrary,
         () => soundscape_player.NeomSoundscapePlayerPage(),
+      ),
+      transition: Transition.fadeIn,
+    ),
+    SintPage(
+      name: '/stage',
+      page: () => DeferredLoader(
+        stage_receiver.loadLibrary,
+        () => stage_receiver.NeomStageReceiverPage(),
+      ),
+      transition: Transition.fadeIn,
+    ),
+    SintPage(
+      name: '/stage/:code',
+      page: () => DeferredLoader(
+        stage_receiver.loadLibrary,
+        () => stage_receiver.NeomStageReceiverPage(),
       ),
       transition: Transition.fadeIn,
     ),

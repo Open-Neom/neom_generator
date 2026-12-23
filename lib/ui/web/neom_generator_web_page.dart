@@ -26,6 +26,7 @@ import '../panels/neom_breath_control_panel.dart';
 import '../panels/neom_modulation_control_panel.dart';
 import '../panels/neom_neuro_state_control_panel.dart';
 import '../panels/neom_spatial_control_panel.dart';
+import '../stage/neom_stage_control_sheet.dart';
 import '../widgets/camara_neom_tutorial.dart';
 import '../widgets/chamber_catalog_modal.dart';
 import '../widgets/chamber_center_portal.dart';
@@ -132,6 +133,18 @@ class NeomGeneratorWebPage extends StatelessWidget {
                   ),
           ),
           const SizedBox(width: 4),
+          IconButton(
+            key: const ValueKey('chamber-web-stage-button'),
+            onPressed: () => showNeomStageControlSheet(context, controller),
+            icon: const Icon(
+              Icons.connected_tv_rounded,
+              color: Color(0xFF38BDF8),
+              size: 21,
+            ),
+            tooltip: (Sint.locale?.languageCode ?? 'es') == 'es'
+                ? 'Pantallas · Stage Multipantalla'
+                : 'Screens · Multi-Screen Stage',
+          ),
           IconButton(
             key: const ValueKey('chamber-web-settings-button'),
             onPressed: () => showChamberSettingsSheet(context, controller),

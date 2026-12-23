@@ -26,6 +26,7 @@ import 'panels/neom_breath_control_panel.dart';
 import 'panels/neom_modulation_control_panel.dart';
 import 'panels/neom_neuro_state_control_panel.dart';
 import 'panels/neom_spatial_control_panel.dart';
+import 'stage/neom_stage_control_sheet.dart';
 import 'web/neom_generator_web_page.dart';
 import 'widgets/camara_neom_tutorial.dart';
 import 'widgets/chamber_catalog_modal.dart';
@@ -630,6 +631,23 @@ class NeomGeneratorPage extends StatelessWidget {
                               onPressed: () => _navigateHome(controller),
                             ),
                             actions: [
+                              IconButton(
+                                key: const ValueKey(
+                                  'chamber-mobile-stage-button',
+                                ),
+                                tooltip:
+                                    (Sint.locale?.languageCode ?? 'es') == 'es'
+                                        ? 'Pantallas · Stage'
+                                        : 'Screens · Stage',
+                                icon: const Icon(
+                                  Icons.connected_tv_rounded,
+                                  color: Color(0xFF38BDF8),
+                                ),
+                                onPressed: () => showNeomStageControlSheet(
+                                  context,
+                                  controller,
+                                ),
+                              ),
                               IconButton(
                                 key: const ValueKey(
                                   'chamber-mobile-settings-button',

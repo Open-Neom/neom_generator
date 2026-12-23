@@ -15,6 +15,7 @@ import '../../utils/enums/neom_spatial_mode.dart';
 import '../neom_generator_controller.dart';
 import '../soundscape/neom_mandala_vortex_painter.dart';
 import '../soundscape/neom_soundscape_visual_registry.dart';
+import '../stage/neom_stage_control_sheet.dart';
 import 'chamber_center_portal.dart';
 import 'chamber_controls.dart';
 import 'chamber_post_session_invite_dialog.dart';
@@ -818,7 +819,7 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
                           padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
                           child: Row(
                             children: [
-                              // Left: Sound & Voice Mixer toggle
+                              // Left: Sound & Voice Mixer toggle + Multi-Screen Stage launcher
                               _cinemaPill(
                                 key: const ValueKey(
                                   'chamber-cinema-mixer-toggle',
@@ -834,6 +835,27 @@ class _ChamberCinemaViewState extends State<ChamberCinemaView> {
                                 accent: const Color(0xFF64FFDA),
                                 active: _mixerOpen || activeLayerCount > 0,
                                 onTap: _toggleMixer,
+                              ),
+                              const SizedBox(width: 6),
+                              _cinemaPill(
+                                key: const ValueKey(
+                                  'chamber-cinema-stage-toggle',
+                                ),
+                                icon: Icons.connected_tv_rounded,
+                                label: isNarrow
+                                    ? ''
+                                    : (isEs ? 'Pantallas' : 'Stage'),
+                                accent: const Color(0xFF38BDF8),
+                                active: false,
+                                onTap: () {
+                                  _wakeHud();
+                                  unawaited(
+                                    showNeomStageControlSheet(
+                                      context,
+                                      controller,
+                                    ),
+                                  );
+                                },
                               ),
                               const Spacer(),
                               // Right: Continuous Meditation Mic · Viaje · ॐ · Salir (far right)
